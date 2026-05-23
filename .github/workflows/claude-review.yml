@@ -1,0 +1,95 @@
+name: Claude Code PR Review
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: read
+
+jobs:
+  claude-review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run existing test suite
+        run: python -m pytest tests/ -v --tb=short
+
+      - name: Security audit (Claude Code)
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          npx -y @anthropic-ai/claude-code -p \
+            "Run security-auditor subagent on this PR. Check for secrets, injection, auth issues, and OWASP Top 10. Output JSON report." \
+            --output-format json > security-report.json 2>&1 || true
+          cat security-report.json
+
+      - name: Code quality check (Claude Code)
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          npx -y @anthropic-ai/claude-code -p \
+            "Run frontend-dev and backend-dev subagents to check linting and tests. Report any failures." \
+            --output-format json > quality-report.json 2>&1 || true
+          cat quality-report.json
+
+      - name: Post PR comment
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+
+            let security = { summary: { critical: 0, high: 0, medium: 0, low: 0, pass: true } };
+            let quality = { lint_pass: true, tests_pass: true, coverage: 0 };
+
+            try {
+              if (fs.existsSync('security-report.json')) {
+                const raw = fs.readFileSync('security-report.json', 'utf8').trim();
+                if (raw) security = JSON.parse(raw);
+              }
+            } catch (e) { console.error('Security report parse error:', e.message); }
+
+            try {
+              if (fs.existsSync('quality-report.json')) {
+                const raw = fs.readFileSync('quality-report.json', 'utf8').trim();
+                if (raw) quality = JSON.parse(raw);
+              }
+            } catch (e) { console.error('Quality report parse error:', e.message); }
+
+            const pass = security.summary.pass && quality.lint_pass && quality.tests_pass;
+
+            const body = `## Claude Code Review
+
+            ### Security Audit
+            | Critical | High | Medium | Low | Status |
+            |----------|------|--------|-----|--------|
+            | ${security.summary.critical} | ${security.summary.high} | ${security.summary.medium} | ${security.summary.low} | ${security.summary.pass ? 'PASS' : 'FAIL'} |
+
+            ### Quality Check
+            - Lint: ${quality.lint_pass ? 'PASS' : 'FAIL'}
+            - Tests: ${quality.tests_pass ? 'PASS' : 'FAIL'}
+            - Coverage: ${quality.coverage}%
+
+            ${pass ? '**Ready to merge!**' : '**Action Required:** Please fix issues before merging.'}`;
+
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: body
+            });

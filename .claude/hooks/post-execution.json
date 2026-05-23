@@ -1,0 +1,16 @@
+{
+  "hooks": [
+    {
+      "event": "session_end",
+      "action": "run_skill",
+      "skill": "improve",
+      "condition": "always"
+    },
+    {
+      "event": "agent_failure",
+      "action": "spawn_agent",
+      "agent": "reviewer",
+      "message": "Review failure and suggest fix"
+    }
+  ]
+}

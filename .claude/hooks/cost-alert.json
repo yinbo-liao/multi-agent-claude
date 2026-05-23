@@ -1,0 +1,18 @@
+{
+  "hooks": [
+    {
+      "event": "turn_complete",
+      "condition": "cost_threshold",
+      "threshold": 0.8,
+      "action": "alert_user",
+      "message": "Agent at 80% cost budget — review or abort"
+    },
+    {
+      "event": "turn_complete",
+      "condition": "turn_count",
+      "threshold": 20,
+      "action": "alert_user",
+      "message": "Agent at 20/25 turns — approaching limit"
+    }
+  ]
+}

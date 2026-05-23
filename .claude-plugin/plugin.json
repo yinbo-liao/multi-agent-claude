@@ -1,0 +1,49 @@
+{
+  "name": "multi-agent-claude-system",
+  "description": "Enterprise multi-agent system for web application development with security, testing, role separation, and CI/CD integration",
+  "version": "2.0.0",
+  "author": {
+    "name": "Your Team",
+    "url": "https://github.com/your-org/multi-agent-claude"
+  },
+  "license": "MIT",
+  "repository": "https://github.com/your-org/multi-agent-claude",
+  "keywords": [
+    "claude-code",
+    "multi-agent",
+    "web-development",
+    "security",
+    "enterprise",
+    "fastapi",
+    "react",
+    "prisma",
+    "owasp",
+    "ci-cd",
+    "tdd"
+  ],
+  "requires": {
+    "claude_code": ">=2.1.139"
+  },
+  "components": {
+    "skills": [
+      "planner", "coder", "tester", "security", "reviewer", "evaluator", "improver",
+      "api-design", "db-migration", "security-scan"
+    ],
+    "agents": [
+      "governor", "planner", "coder", "tester", "security", "reviewer", "evaluator", "improver",
+      "frontend-dev", "backend-dev", "security-auditor"
+    ],
+    "hooks": [
+      "pre-execution", "cost-alert", "post-execution",
+      "security-firewall", "audit-logger", "subagent-validator"
+    ]
+  },
+  "settings": {
+    "default_model": "claude-sonnet-4-6",
+    "max_teammates": 5,
+    "teammate_mode": "tmux",
+    "cost_cap_per_task": 5.00,
+    "auto_compact_threshold": 0.8,
+    "experimental_agent_teams": true
+  }
+}

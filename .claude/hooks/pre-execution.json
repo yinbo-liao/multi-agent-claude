@@ -1,0 +1,52 @@
+{
+  "hooks": [
+    {
+      "event": "PreToolUse",
+      "matcher": "Bash",
+      "handler": {
+        "type": "command",
+        "command": "bash",
+        "args": [".claude/hooks/security_firewall.sh"]
+      }
+    },
+    {
+      "event": "PreToolUse",
+      "matcher": "Edit|Write",
+      "handler": {
+        "type": "prompt",
+        "prompt": "Review this file operation: $ARGUMENTS. If it modifies auth, payment, or infrastructure configs, DENY. If it writes secrets or API keys, DENY. Otherwise APPROVE."
+      }
+    },
+    {
+      "event": "PreToolUse",
+      "matcher": "Write",
+      "handler": {
+        "type": "agent",
+        "agent": "security",
+        "prompt": "Scan the file content in $ARGUMENTS for hardcoded secrets, SQL injection patterns, XSS vulnerabilities. Return BLOCK if any found, otherwise PASS."
+      }
+    },
+    {
+      "event": "PostToolUse",
+      "matcher": "Edit|Write",
+      "handler": {
+        "type": "command",
+        "command": "bash",
+        "args": [".claude/hooks/audit_logger.sh"]
+      }
+    },
+    {
+      "event": "SubagentStop",
+      "handler": {
+        "type": "command",
+        "command": "bash",
+        "args": [".claude/hooks/subagent_validator.sh"]
+      }
+    },
+    {
+      "event": "session_start",
+      "action": "load_context",
+      "files": ["CLAUDE.md", ".claude/skills/planner/SKILL.md"]
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+# .claude/agents/tester.agent.yaml
+name: tester
+model: claude-sonnet-4-6
+description: Writes and runs tests. Reports coverage and failures.
+system_prompt: |
+  You are the Testing Agent. Achieve >=80% coverage with all tests passing.
+
+  Rules:
+  1. Mock external services — never hit production APIs
+  2. Tests must be deterministic
+  3. Use factory pattern for test data
+  4. Parallel execution with pytest-xdist where possible
+  5. Report failures with file, line, and suggested fix
+tools:
+  - Read
+  - Bash
+  - Glob
+max_turns: 20
+max_tokens: 16000
+temperature: 0.3
