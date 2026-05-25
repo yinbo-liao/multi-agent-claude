@@ -156,6 +156,9 @@ Install the entire multi-agent system as a plugin in any project:
 # From local directory
 claude --plugin-dir H:\multi-agent-claude
 
+#full full parallel orchestration enable
+ CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1
+
 # If published to GitHub
 /plugin install multi-agent-claude-system@your-org
 

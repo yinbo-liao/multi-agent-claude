@@ -3,54 +3,68 @@
     "PreToolUse": [
       {
         "matcher": "Bash",
-        "handler": {
-          "type": "command",
-          "command": "bash",
-          "args": [".claude/hooks/security_firewall.sh"]
-        }
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash",
+            "args": [".claude/hooks/security_firewall.sh"]
+          }
+        ]
       },
       {
         "matcher": "Edit|Write",
-        "handler": {
-          "type": "prompt",
-          "prompt": "Review this file operation: $ARGUMENTS. If it modifies auth, payment, or infrastructure configs, DENY. If it writes secrets or API keys, DENY. Otherwise APPROVE."
-        }
+        "hooks": [
+          {
+            "type": "prompt",
+            "prompt": "Review this file operation: $ARGUMENTS. If it modifies auth, payment, or infrastructure configs, DENY. If it writes secrets or API keys, DENY. Otherwise APPROVE."
+          }
+        ]
       },
       {
         "matcher": "Write",
-        "handler": {
-          "type": "agent",
-          "agent": "security-auditor",
-          "prompt": "Scan the file content in $ARGUMENTS for hardcoded secrets, SQL injection patterns, XSS vulnerabilities. Return BLOCK if any found, otherwise PASS."
-        }
+        "hooks": [
+          {
+            "type": "agent",
+            "agent": "security-auditor",
+            "prompt": "Scan the file content in $ARGUMENTS for hardcoded secrets, SQL injection patterns, XSS vulnerabilities. Return BLOCK if any found, otherwise PASS."
+          }
+        ]
       }
     ],
     "PostToolUse": [
       {
         "matcher": "Edit|Write",
-        "handler": {
-          "type": "command",
-          "command": "bash",
-          "args": [".claude/hooks/audit_logger.sh"]
-        }
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash",
+            "args": [".claude/hooks/audit_logger.sh"]
+          }
+        ]
       }
     ],
     "SessionEnd": [
       {
-        "handler": {
-          "type": "command",
-          "command": "bash",
-          "args": [".claude/hooks/session_archive.sh"]
-        }
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash",
+            "args": [".claude/hooks/session_archive.sh"]
+          }
+        ]
       }
     ],
     "SubagentStop": [
       {
-        "handler": {
-          "type": "command",
-          "command": "bash",
-          "args": [".claude/hooks/subagent_validator.sh"]
-        }
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash",
+            "args": [".claude/hooks/subagent_validator.sh"]
+          }
+        ]
       }
     ]
   },
