@@ -2,11 +2,13 @@
   "mcpServers": {
     "filesystem": {
       "command": "npx",
-      "args": ["-y", "@anthropic-ai/mcp-server-filesystem", "."]
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "."],
+      "env": {}
     },
     "memory": {
       "command": "npx",
-      "args": ["-y", "@anthropic-ai/mcp-server-memory"]
+      "args": ["-y", "@modelcontextprotocol/server-memory"],
+      "env": {}
     },
     "github": {
       "command": "npx",
@@ -19,16 +21,17 @@
       "command": "npx",
       "args": ["-y", "@modelcontextprotocol/server-postgres"],
       "env": {
-        "POSTGRES_HOST": "${POSTGRES_HOST:-localhost}",
-        "POSTGRES_PORT": "${POSTGRES_PORT:-5432}",
-        "POSTGRES_DB": "${POSTGRES_DB:-myapp_dev}",
+        "POSTGRES_HOST": "localhost",
+        "POSTGRES_PORT": "5432",
+        "POSTGRES_DB": "myapp_dev",
         "POSTGRES_USER": "${DB_USER}",
         "POSTGRES_PASSWORD": "${DB_PASSWORD}"
       }
     },
     "puppeteer": {
       "command": "npx",
-      "args": ["-y", "@modelcontextprotocol/server-puppeteer"]
+      "args": ["-y", "@modelcontextprotocol/server-puppeteer"],
+      "env": {}
     },
     "brave-search": {
       "command": "npx",
@@ -39,7 +42,8 @@
     },
     "context7": {
       "command": "npx",
-      "args": ["-y", "@modelcontextprotocol/server-context7"]
+      "args": ["-y", "@modelcontextprotocol/server-context7"],
+      "env": {}
     }
   }
 }

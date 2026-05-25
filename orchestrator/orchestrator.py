@@ -6,12 +6,20 @@ import json
 import subprocess
 import sys
 import time
-import re
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import Dict, List, Optional
 from concurrent.futures import ThreadPoolExecutor, as_completed
+
+# Ensure project root is on sys.path so orchestrator.lib imports work
+# both when run as a module (-m orchestrator.orchestrator) and as a script
+_project_root = Path(__file__).resolve().parent.parent
+if str(_project_root) not in sys.path:
+    sys.path.insert(0, str(_project_root))
+
+from orchestrator.lib.security_hooks import SecurityHook
+from orchestrator.lib.cost_tracker import CostTracker as LibCostTracker
 
 # --- Configuration ---
 
@@ -25,19 +33,12 @@ AGENT_CONFIGS = {
     "improver": {"model": "claude-sonnet-4-6", "max_turns": 15, "cost_cap": 1.00},
 }
 
-DANGEROUS_PATTERNS = [
-    r"rm\s+-rf\s+/",
-    r"rm\s+-rf\s+~",
-    r"DROP\s+DATABASE",
-    r"DROP\s+TABLE",
-    r"curl\s+.*\|\s*sh",
-    r"wget\s+.*\|\s*(sh|bash)",
-    r"sudo\s",
-    r"chmod\s+(-R\s+)?777",
-    r"mkfs\.",
-    r"dd\s+if=/dev/zero",
-    r":\(\)\{\s*:\|:&\s*\};:",
-]
+# Model pricing per 1K tokens (input, output)
+MODEL_PRICING = {
+    "claude-haiku-3-5": (0.0008, 0.004),
+    "claude-sonnet-4-6": (0.003, 0.015),
+    "claude-opus-4-6": (0.015, 0.075),
+}
 
 # --- Data Classes ---
 
@@ -65,40 +66,6 @@ class ExecutionLog:
     status: str = ""
 
 
-# --- Security Hooks ---
-
-class SecurityHook:
-    @staticmethod
-    def scan_command(command: str) -> tuple:
-        for pattern in DANGEROUS_PATTERNS:
-            if re.search(pattern, command, re.IGNORECASE):
-                return False, f"Blocked dangerous pattern: {pattern}"
-        return True, None
-
-    @staticmethod
-    def scan_code(filepath: str, content: str) -> List[Dict]:
-        issues = []
-        secret_patterns = [
-            (r"(password|passwd|pwd)\s*=\s*['\"][^'\"]+['\"]", "Hardcoded password"),
-            (r"api_key\s*=\s*['\"][a-zA-Z0-9]{20,}['\"]", "Hardcoded API key"),
-            (r"secret\s*=\s*['\"][^'\"]+['\"]", "Hardcoded secret"),
-        ]
-        for pattern, issue_type in secret_patterns:
-            if re.search(pattern, content, re.IGNORECASE):
-                issues.append({
-                    "severity": "critical",
-                    "type": issue_type,
-                    "file": filepath,
-                    "suggestion": "Use environment variables or secret manager"
-                })
-        if re.search(r"f['\"].*SELECT.*\{.*\}.*['\"]", content):
-            issues.append({
-                "severity": "critical",
-                "type": "SQL injection risk",
-                "file": filepath,
-                "suggestion": "Use parameterized queries"
-            })
-        return issues
 
 
 # --- Cost Tracker ---
@@ -144,10 +111,22 @@ class AgentRunner:
         self.security = security
         self.project_root = Path.cwd()
 
+    def _estimate_cost(self, model: str, prompt_chars: int, output_chars: int) -> float:
+        """Estimate cost from token counts using model pricing (4 chars ≈ 1 token)."""
+        pricing = MODEL_PRICING.get(model, (0.003, 0.015))
+        input_tokens = prompt_chars / 4
+        output_tokens = output_chars / 4
+        return (input_tokens / 1000) * pricing[0] + (output_tokens / 1000) * pricing[1]
+
     def run_agent(self, agent_name: str, task: Task, prompt: str) -> Dict:
         config = AGENT_CONFIGS[agent_name]
         if not self.cost_tracker.check_budget(agent_name):
             return {"status": "blocked", "reason": "Budget exceeded", "output": None}
+
+        # Scan the prompt for dangerous patterns before execution
+        safe, reason = self.security.scan_command(prompt)
+        if not safe:
+            return {"status": "blocked", "reason": reason, "output": None}
 
         agent_file = self.project_root / ".claude" / "agents" / f"{agent_name}.agent.yaml"
         cmd = [
@@ -163,14 +142,16 @@ class AgentRunner:
                 cmd, capture_output=True, text=True, timeout=1800, cwd=self.project_root
             )
             elapsed = time.time() - start_time
-            estimated_cost = 0.10
-            self.cost_tracker.record(agent_name, task.id, 0, estimated_cost)
+            cost = self._estimate_cost(
+                config["model"], len(prompt), len(result.stdout or "")
+            )
+            self.cost_tracker.record(agent_name, task.id, 0, cost)
             return {
                 "status": "success" if result.returncode == 0 else "failed",
                 "output": result.stdout,
                 "stderr": result.stderr,
                 "elapsed": elapsed,
-                "cost": estimated_cost
+                "cost": cost
             }
         except subprocess.TimeoutExpired:
             return {"status": "timeout", "reason": "Agent exceeded 1800s limit", "output": None}
@@ -188,25 +169,42 @@ class MultiAgentOrchestrator:
         self.tasks: Dict[str, Task] = {}
         self.max_retries = 3
 
+    def _extract_json(self, text: str) -> str:
+        """Extract JSON from agent output that may contain markdown fences."""
+        if not text:
+            return ""
+        import re
+        m = re.search(r'\{[\s\S]*\}', text)
+        return m.group(0) if m else text
+
     def plan(self, goal: str) -> List[Task]:
         prompt = f"Goal: {goal}\n\nDecompose into tasks and return JSON."
         result = self.runner.run_agent("planner", Task("plan", "planner", "Plan goal"), prompt)
         if result["status"] != "success":
-            raise RuntimeError(f"Planning failed: {result}")
+            raise RuntimeError(f"Planning failed: {result.get('reason', result.get('stderr', 'unknown'))}")
+        output = result.get("output") or ""
         try:
-            plan_data = json.loads(result["output"])
-            tasks = []
-            for t in plan_data.get("tasks", []):
-                tasks.append(Task(
-                    id=t["id"],
-                    agent=t["agent"],
-                    description=t["description"],
-                    dependencies=t.get("dependencies", []),
-                    acceptance=t.get("acceptance", ""),
-                ))
-            return tasks
-        except json.JSONDecodeError:
-            raise RuntimeError("Planner returned invalid JSON")
+            plan_data = json.loads(self._extract_json(output))
+        except (json.JSONDecodeError, ValueError) as e:
+            raise RuntimeError(f"Planner returned invalid JSON: {e}")
+        if not isinstance(plan_data, dict) or "tasks" not in plan_data:
+            raise RuntimeError("Planner output missing 'tasks' key")
+        tasks = []
+        for t in plan_data["tasks"]:
+            if not isinstance(t, dict):
+                continue
+            if "id" not in t or "agent" not in t:
+                continue
+            tasks.append(Task(
+                id=t["id"],
+                agent=t["agent"],
+                description=t.get("description", ""),
+                dependencies=t.get("dependencies", []),
+                acceptance=t.get("acceptance", ""),
+            ))
+        if not tasks:
+            raise RuntimeError("Planner produced zero valid tasks")
+        return tasks
 
     def execute_parallel(self, tasks: List[Task]) -> None:
         completed = set()
@@ -216,6 +214,12 @@ class MultiAgentOrchestrator:
                      and all(d in completed for d in t.dependencies)
                      and t.status == "pending"]
             if not ready and len(completed) < len(tasks):
+                stuck = [t for t in tasks if t.id not in completed and t.status == "running"]
+                if stuck:
+                    raise RuntimeError(
+                        f"Deadlock: {len(stuck)} tasks stuck in 'running' state: "
+                        f"{[t.id for t in stuck]}"
+                    )
                 raise RuntimeError("Deadlock detected — circular dependencies?")
             with ThreadPoolExecutor(max_workers=5) as executor:
                 futures = {}
