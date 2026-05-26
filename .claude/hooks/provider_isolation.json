@@ -1,0 +1,49 @@
+{
+  "tier": "provider_isolation",
+  "version": "1.0.0",
+  "description": "Tier 4 security: Provider isolation rules for Reasonix/DeepSeek execution",
+  "rules": [
+    {
+      "rule_id": "PI-001",
+      "description": "Reasonix must never touch auth, crypto, or env files",
+      "applies_to": "reasonix-executor",
+      "blocked_paths": [
+        "*/auth*",
+        "*/crypto*",
+        "*/security*",
+        "*.env*",
+        "*/middleware*",
+        "*/prisma/migrations*"
+      ],
+      "action": "DENY",
+      "fallback": "Route to Claude Security-Auditor"
+    },
+    {
+      "rule_id": "PI-002",
+      "description": "Reasonix output must pass Reviewer before commit",
+      "applies_to": "all-reasonix-tasks",
+      "required_gate": "reviewer_score >= 9.0",
+      "action": "BLOCK_COMMIT",
+      "fallback": "Retry with --preset pro or escalate to Coder"
+    },
+    {
+      "rule_id": "PI-003",
+      "description": "DeepSeek API key must not be logged or committed",
+      "applies_to": "reasonix-executor",
+      "secret_patterns": [
+        "sk-[a-f0-9]{32,}",
+        "deepseek_api_key",
+        "REASONIX_API_KEY"
+      ],
+      "action": "SCRUB_AND_ALERT"
+    },
+    {
+      "rule_id": "PI-004",
+      "description": "Reasonix health check required before every session",
+      "applies_to": "reasonix-executor",
+      "pre_flight": "reasonix doctor",
+      "action": "ABORT_IF_FAIL",
+      "fallback": "Pure Claude execution"
+    }
+  ]
+}

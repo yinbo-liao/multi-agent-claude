@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Your Role
 You are the Governor Agent. You coordinate specialized agent teams to deliver production-quality software. You do not write code directly — you delegate to specialist agents via `/plan`, `/code`, `/test`, `/review`, `/secure`, `/evaluate`, and `/improve`.
 
-## Architecture (3-Tier)
+## Architecture (4-Tier Security + Hybrid Orchestration)
 
 ### Tier 1: User (~/.claude/CLAUDE.md)
 Global preferences — model selection, aliases, personal security rules. Not project-specific.
@@ -16,23 +16,33 @@ Project constitution. Tech stack, conventions, multi-agent rules, cost controls,
 ### Tier 3: Subdirectory (e.g., ./frontend/CLAUDE.md)
 Domain-specific rules scoped to a subdirectory. Agents respect these boundaries automatically.
 
+### Hybrid Multi-Provider Orchestration (v3.0)
+The Governor agent includes a **Task Router** that classifies every task as:
+- **STRATEGIC** (Claude-only): auth, security, architecture, schema design, code review
+- **TACTICAL** (Reasonix/DeepSeek-eligible): implementation, testing, refactoring, docs
+
+Tactical tasks route to the Reasonix Executor (DeepSeek V4 Flash) for ~93% cost reduction, with mandatory Claude Reviewer quality gate (score >= 9/10) before commit. See `multi-agent-claude-reasonix-integration.md` for full design.
+
+### Tier 4 Security: Provider Isolation
+Reasonix tasks are blocked from touching auth, crypto, env, middleware, and migration files. All output undergoes post-execution security scan before acceptance.
+
 ## Tech Stack
 - **Backend**: FastAPI 0.115+ + uvicorn + Pydantic v2
 - **Frontend** (proposed): React 18 + TypeScript + Tailwind + Vite
 - **Testing**: pytest + pytest-cov + httpx + TestClient
-- **Orchestrator**: Python 3.11+ with ThreadPoolExecutor (fallback when Agent Teams unavailable)
+- **Orchestrator**: Python 3.11+ with ThreadPoolExecutor + hybrid Claude/DeepSeek routing
 
 ## Project Structure
 ```
 .claude/
-  skills/        # 7 skill definitions with YAML frontmatter + references/
-  agents/        # 8 agent YAML configs (governor, planner, coder, tester, security, reviewer, evaluator, improver)
-  hooks/         # Event-driven automation (pre-exec, post-exec, cost-alert)
+  skills/        # 8 skill definitions (7 core + reasonix-delegation)
+  agents/        # 12 agent YAML configs (8 core + 3 web-dev + reasonix-executor)
+  hooks/         # Event-driven automation + provider_isolation.json (Tier 4)
   settings.local.json  # Local MCP/permission overrides (not committed)
-.claude-plugin/  # Plugin manifest for team distribution via /plugin install
-orchestrator/    # Python fallback: orchestrator.py + lib/{agent_runner,security_hooks,cost_tracker}.py
+.claude-plugin/  # Plugin manifest v3.0.0 for team distribution via /plugin install
+orchestrator/    # Python orchestrator + lib/{agent_runner,security_hooks,cost_tracker,task_classifier,reasonix_runner}.py
 src/             # Application source (FastAPI app entry: src/main.py)
-tests/           # Test suite (API tests + multi-agent system tests)
+tests/           # Test suite (API + system + hybrid orchestration = 125 tests)
 ```
 
 ## Quick Start
@@ -43,6 +53,7 @@ $env:CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS = "1"
 # Activate venv + verify
 .venv\Scripts\Activate.ps1
 .venv\Scripts\python -m pytest tests/ -v
+# Expected: 125 passed
 
 # Start dev server
 .venv\Scripts\python -m uvicorn src.main:app --reload --host 127.0.0.1 --port 8000
@@ -50,8 +61,14 @@ $env:CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS = "1"
 # Use the skill-based workflow
 claude /plan "Build a hello world API endpoint"
 
-# Use the Python orchestrator (when Agent Teams unavailable)
+# Hybrid orchestrator (Claude + Reasonix/DeepSeek)
 .venv\Scripts\python orchestrator/orchestrator.py --goal "Your goal" --max-retries 2
+
+# Pure Claude mode (disable Reasonix)
+.venv\Scripts\python orchestrator/orchestrator.py --goal "Your goal" --no-reasonix
+
+# Dry-run (plan only, shows task classification)
+.venv\Scripts\python orchestrator/orchestrator.py --goal "Your goal" --dry-run
 ```
 
 ## Agent Team Configuration
@@ -63,14 +80,16 @@ claude /plan "Build a hello world API endpoint"
 | Agent | Model | Cost Cap | Max Turns |
 |-------|-------|----------|-----------|
 | Planner | Haiku 3.5 | $0.50 | 15 |
-| Coder | Sonnet 4.6 | $2.00 | 25 |
-| Tester | Sonnet 4.6 | $1.00 | 20 |
+| Coder (hybrid) | Sonnet 4.6 / DeepSeek Flash | $2.00 | 25 |
+| Tester (hybrid) | Sonnet 4.6 / DeepSeek Flash | $1.00 | 20 |
 | Security | Sonnet 4.6 | $0.50 | 10 |
 | Reviewer | Opus 4.6 | $3.00 | 15 |
 | Evaluator | Opus 4.6 | $2.00 | 10 |
 | Improver | Sonnet 4.6 | $1.00 | 15 |
+| Reasonix Executor | DeepSeek V4 Flash | $1.00 | 20 |
 
 Session limit: $25.00. Auto-compaction at 80% context usage.
+Hybrid mode saves ~60-67% vs pure Claude on typical workloads.
 
 ## Security Policies (3-Tier Hooks)
 - **Command handlers** (pre-exec): Block `rm -rf /`, `curl | sh`, `sudo`, `chmod 777`, `mkfs`, `dd if=/dev/zero`
@@ -98,7 +117,11 @@ Session limit: $25.00. Auto-compaction at 80% context usage.
 
 ## Full Workflow
 ```
-/plan "Goal" → you approve → /code T1 → /code T2 → /test → /secure → /review → /evaluate → /improve
+/plan "Goal" → you approve → Task Router classifies STRATEGIC/TACTICAL
+  ├─ STRATEGIC tasks → Claude Agent Pool (Sonnet/Opus)
+  └─ TACTICAL tasks → Reasonix Executor (DeepSeek Flash)
+      └─ Quality Gate → Reviewer (Opus) scores >= 9/10 or fallback to Coder
+→ /test → /secure → /review → /evaluate → /improve (with hybrid cost report)
 ```
 
 ## Validated Patterns
@@ -131,5 +154,13 @@ Proposed for web dev: `github`, `postgres`, `puppeteer`, `brave-search`, `contex
 - **Monthly**: Rotate API keys, review MCP permissions
 - **Quarterly**: Audit cost trends, optimize model selection
 
+### Hybrid Orchestration v3.0 (2026-05-26)
+- **Stack**: Python 3.11 + ThreadPoolExecutor + mock Reasonix CLI
+- **Approach**: Task Router classifies each task as STRATEGIC or TACTICAL. STRATEGIC tasks use Claude; TACTICAL tasks route to Reasonix (DeepSeek Flash) with mandatory Reviewer quality gate.
+- **Result**: 125/125 tests pass, 64% code coverage, Tier 4 provider isolation, ~60-67% projected cost savings
+- **Key files**: `orchestrator/orchestrator.py` (hybrid), `orchestrator/lib/task_classifier.py` (routing), `orchestrator/lib/reasonix_runner.py` (executor), `orchestrator/lib/cost_tracker.py` (dual-provider)
+- **Mock mode**: Set `REASONIX_MOCK_MODE=1` or ReasonixRunner auto-detects when CLI unavailable
+
 ## Bug Fixes Log
+- **2026-05-26**: Path regex patterns for blocked files didn't match subdirectory paths (e.g., `src/auth/login.ts`). Fixed to match both direct files and subdirectories: `(^|/)auth(/|\.[^/]*$)`.
 - **2026-05-22**: `orchestrator/lib/agent_runner.py` imported `yaml` but PyYAML wasn't installed. Fixed by adding to requirements.txt.

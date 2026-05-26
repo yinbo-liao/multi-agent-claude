@@ -3,7 +3,7 @@
 # All regex patterns pre-compiled at module level for performance
 
 import re
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 
 # Pre-compiled dangerous command patterns: (compiled_regex, description)
 DANGEROUS_PATTERNS = [
@@ -26,6 +26,23 @@ SECRET_PATTERNS = [
     (re.compile(r"(password|passwd|pwd)\s*[:=]\s*['\"][^'\"]{3,}['\"]", re.IGNORECASE), "Hardcoded password"),
     (re.compile(r"api[_\s]?key\s*[:=]\s*['\"][a-zA-Z0-9_-]{16,}['\"]", re.IGNORECASE), "Hardcoded API key"),
     (re.compile(r"(secret|token|auth_token)\s*[:=]\s*['\"][^'\"]{8,}['\"]", re.IGNORECASE), "Hardcoded secret/token"),
+]
+
+# Reasonix task eligibility: sensitive keywords that force Claude routing
+REASONIX_SENSITIVE_KEYWORDS = [
+    "password", "token", "secret", "api_key", "auth",
+    "encrypt", "decrypt", "hash", "salt", "jwt",
+    "oauth", "sso", "permission", "role", "admin",
+]
+
+# Reasonix blocked path patterns
+REASONIX_BLOCKED_PATH_PATTERNS = [
+    re.compile(r"(^|.*/)auth(/|\.[^/]*$)", re.IGNORECASE),
+    re.compile(r"(^|.*/)security(/|\.[^/]*$)", re.IGNORECASE),
+    re.compile(r"(^|.*/)crypto(/|\.[^/]*$)", re.IGNORECASE),
+    re.compile(r"(^|.*/)middleware(/|\.[^/]*$)", re.IGNORECASE),
+    re.compile(r"(^|.*/)prisma/migrations/", re.IGNORECASE),
+    re.compile(r"\.env", re.IGNORECASE),
 ]
 
 # Pre-compiled injection patterns
@@ -109,3 +126,35 @@ class SecurityHook:
         value = value[:max_length]
         value = value.replace("\x00", "")
         return value
+
+    @staticmethod
+    def scan_reasonix_task(task_description: str,
+                           target_files: Optional[List[str]] = None) -> Tuple[bool, str]:
+        """Pre-flight scan for Reasonix task eligibility.
+
+        Returns (blocked, reason) — True means BLOCKED (route to Claude instead).
+        """
+        if not task_description or not isinstance(task_description, str):
+            return False, ""
+
+        desc_lower = task_description.lower()
+
+        # Check for security-sensitive keywords in task description
+        for keyword in REASONIX_SENSITIVE_KEYWORDS:
+            if keyword in desc_lower:
+                return True, (
+                    f"Security-sensitive keyword '{keyword}' detected in task. "
+                    f"Route to Claude."
+                )
+
+        # Check target files against blocked paths
+        if target_files:
+            for filepath in target_files:
+                for pattern in REASONIX_BLOCKED_PATH_PATTERNS:
+                    if pattern.search(filepath):
+                        return True, (
+                            f"Blocked path '{filepath}' matches pattern "
+                            f"'{pattern.pattern}'. Route to Claude."
+                        )
+
+        return False, "Task eligible for Reasonix"

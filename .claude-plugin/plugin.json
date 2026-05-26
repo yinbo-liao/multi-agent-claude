@@ -1,7 +1,7 @@
 {
   "name": "multi-agent-claude-system",
   "description": "Enterprise multi-agent system for web application development with security, testing, role separation, and CI/CD integration",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "author": {
     "name": "Your Team",
     "url": "https://github.com/your-org/multi-agent-claude"
@@ -19,7 +19,11 @@
     "prisma",
     "owasp",
     "ci-cd",
-    "tdd"
+    "tdd",
+    "deepseek",
+    "reasonix",
+    "hybrid-orchestration",
+    "cost-optimization"
   ],
   "requires": {
     "claude_code": ">=2.1.139"
@@ -27,15 +31,16 @@
   "components": {
     "skills": [
       "planner", "coder", "tester", "security", "reviewer", "evaluator", "improver",
-      "api-design", "db-migration", "security-scan"
+      "api-design", "db-migration", "security-scan", "reasonix-delegation"
     ],
     "agents": [
       "governor", "planner", "coder", "tester", "security", "reviewer", "evaluator", "improver",
-      "frontend-dev", "backend-dev", "security-auditor"
+      "frontend-dev", "backend-dev", "security-auditor", "reasonix-executor"
     ],
     "hooks": [
       "pre-execution", "cost-alert", "post-execution",
-      "security-firewall", "audit-logger", "subagent-validator"
+      "security-firewall", "audit-logger", "subagent-validator",
+      "provider-isolation"
     ]
   },
   "settings": {

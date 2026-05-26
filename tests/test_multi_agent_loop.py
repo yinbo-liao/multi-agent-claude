@@ -372,10 +372,10 @@ class TestMCPConfig:
 class TestPluginManifest:
     """Verify plugin manifest is valid and up to date."""
 
-    def test_plugin_version_is_2(self):
+    def test_plugin_version_is_3(self):
         manifest = Path(__file__).parent.parent / ".claude-plugin" / "plugin.json"
         data = json.loads(manifest.read_text())
-        assert data["version"].startswith("2."), f"Expected v2.x, got {data['version']}"
+        assert data["version"].startswith("3."), f"Expected v3.x, got {data['version']}"
 
     def test_plugin_includes_web_dev_skills(self):
         manifest = Path(__file__).parent.parent / ".claude-plugin" / "plugin.json"
