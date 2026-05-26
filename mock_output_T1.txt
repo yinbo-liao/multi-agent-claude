@@ -1,0 +1,3 @@
+// Mock output for task: T1
+// Task: Build a React UserCard component with Tailwind
+// This is a simulated Reasonix output.

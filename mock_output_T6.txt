@@ -1,0 +1,3 @@
+// Mock output for task: T6
+// Task: Create boilerplate FastAPI endpoint for /items
+// This is a simulated Reasonix output.

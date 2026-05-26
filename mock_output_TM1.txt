@@ -1,0 +1,3 @@
+// Mock output for task: TM1
+// Task: Write unit test 1 for component
+// This is a simulated Reasonix output.
