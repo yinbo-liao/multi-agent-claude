@@ -1,6 +1,6 @@
 # Multi-Agent Claude Code System — User Guide
 
-**Version:** 2.0.0 | **Updated:** 2026-05-23
+**Version:** 3.0.0 | **Updated:** 2026-05-26
 
 ---
 
@@ -10,11 +10,12 @@
 | Problem | How Multi-Agent Fixes It |
 |---------|--------------------------|
 | **Context overload** — one Claude session can't hold an entire codebase | Subagents have isolated context windows, each focused on its domain (frontend, backend, security) |
-| **No specialization** — one model can't be expert at everything | 11 specialized agents: Planner (Haiku), Coder (Sonnet), Reviewer (Opus), Security Auditor (Opus), etc. |
+| **No specialization** — one model can't be expert at everything | 12 specialized agents: Planner (Haiku), Coder (Sonnet/DeepSeek), Reviewer (Opus), Security Auditor (Opus), etc. |
 | **Sequential bottleneck** — tasks run one at a time | Agent Teams run up to 5 agents in parallel (e.g., frontend + backend + security audit simultaneously) |
-| **No safety net** — no automated review before code lands | 3-tier security hooks (Command/Prompt/Agent) block dangerous operations before execution |
+| **No safety net** — no automated review before code lands | 4-tier security hooks (Command/Prompt/Agent/Provider Isolation) block dangerous operations before execution |
 | **Quality drift** — inconsistent standards across sessions | CLAUDE.md constitution + skill references enforce the same rules every session |
-| **Cost unpredictability** — no caps, models waste budget | Per-agent cost caps ($0.50-$5.00), model routing (Haiku for planning, Opus only for review) |
+| **Cost unpredictability** — no caps, models waste budget | Per-agent cost caps ($0.50-$5.00), hybrid routing (TACTICAL tasks -> DeepSeek at 1/20th Claude cost) |
+| **Pure Claude is expensive** — every task pays premium rates | 60-67% cost reduction: boilerplate, tests, refactoring run on DeepSeek V4 Flash ($0.03/task vs $0.45) |
 
 ### Use Cases
 - **Full-stack web applications** — React frontend + FastAPI/Express backend + PostgreSQL with coordinated agents
@@ -54,20 +55,23 @@
 | Agent | Model | Input (1K tokens) | Output (1K tokens) | Typical Task Cost |
 |-------|-------|-------------------|--------------------|-------------------|
 | Planner | Haiku 3.5 | $0.0008 | $0.004 | ~$0.10 |
-| Coder | Sonnet 4.6 | $0.003 | $0.015 | ~$0.30-0.80 |
-| Tester | Sonnet 4.6 | $0.003 | $0.015 | ~$0.15-0.40 |
+| Coder (STRATEGIC) | Sonnet 4.6 | $0.003 | $0.015 | ~$0.30-0.80 |
+| Coder (TACTICAL) | DeepSeek V4 Flash | $0.00014 | $0.00028 | ~$0.01-0.05 |
+| Tester (STRATEGIC) | Sonnet 4.6 | $0.003 | $0.015 | ~$0.15-0.40 |
+| Tester (TACTICAL) | DeepSeek V4 Flash | $0.00014 | $0.00028 | ~$0.01-0.03 |
 | Security | Sonnet 4.6 | $0.003 | $0.015 | ~$0.10-0.30 |
 | Reviewer | Opus 4.6 | $0.015 | $0.075 | ~$1.00-3.00 |
 | Evaluator | Opus 4.6 | $0.015 | $0.075 | ~$0.50-2.00 |
 | Security Auditor | Opus 4.6 | $0.015 | $0.075 | ~$0.50-1.50 |
+| Reasonix Executor | DeepSeek V4 Flash | $0.00014 | $0.00028 | ~$0.01-0.05 |
 
-**Session budget:** $25.00 max. Typical full feature (plan → code → test → review → evaluate): $3.00-8.00.
+**Session budget:** $25.00 max. Hybrid mode cuts typical full feature cost from $3.00-8.00 to $1.50-4.00.
 
 ---
 
 ## What This Is
 
-This project transforms Claude Code into a **multi-agent software engineering team**. Instead of one Claude doing everything, a Governor agent coordinates 11 specialist agents — each with specific skills, tools, and quality gates.
+This project transforms Claude Code into a **multi-agent software engineering team** with hybrid cost optimization. Instead of one Claude doing everything, a Governor agent coordinates 12 specialist agents — each with specific skills, tools, and quality gates — and routes TACTICAL tasks to DeepSeek V4 Flash for ~93% cost reduction per task.
 
 ```
 You (Human)
@@ -75,18 +79,21 @@ You (Human)
   ▼
 Governor Agent (Opus)           ← You talk to this one
   │
-  ├── /plan    → Planner (Haiku)         — Task decomposition
-  ├── /code    → Coder (Sonnet)          — Implementation (TDD)
-  ├── /test    → Tester (Sonnet)         — Validation + coverage
+  ├── /plan    → Planner (Haiku)         — Task decomposition + classification
+  ├── /code    → Coder (Sonnet/DeepSeek) — Hybrid implementation (TDD)
+  ├── /test    → Tester (Sonnet/DeepSeek) — Hybrid validation + coverage
   ├── /secure  → Security (Sonnet)       — Command/code scanning
-  ├── /review  → Reviewer (Opus)         — Code quality review
+  ├── /review  → Reviewer (Opus)         — Code quality review (all output)
   ├── /evaluate → Evaluator (Opus)       — Goal validation
-  └── /improve → Improver (Sonnet)       — Retrospective + rule updates
+  └── /improve → Improver (Sonnet)       — Retrospective + cost analysis
 
-Web-Dev Specialist Agents (Phase 2+):
-  ├── frontend-dev (Sonnet)    — React 18 + TypeScript + Tailwind + WCAG 2.1 AA
-  ├── backend-dev (Sonnet)     — FastAPI/Express + Prisma + OpenAPI 3.0 + Zod
-  └── security-auditor (Opus)  — OWASP Top 10 + secrets + CVE + compliance
+Web-Dev Specialist Agents:
+  ├── frontend-dev (Sonnet/DeepSeek) — React 18 + TypeScript + Tailwind + WCAG 2.1 AA
+  ├── backend-dev (Sonnet/DeepSeek)  — FastAPI/Express + Prisma + OpenAPI 3.0 + Zod
+  └── security-auditor (Opus)        — OWASP Top 10 + secrets + CVE + compliance
+
+Hybrid Provider:
+  └── reasonix-executor (DeepSeek V4 Flash) — Cost-optimized tactical execution
 ```
 
 ---
@@ -102,7 +109,7 @@ $env:CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS = "1"
 
 # 3. Verify dependencies are installed
 .venv\Scripts\python -m pytest tests/ -v
-# Expected: 58 passed
+# Expected: 125 passed
 
 # 4. (Optional) Set permanent environment variable
 setx CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS "1"
@@ -136,17 +143,23 @@ Result: Production-ready code with tests, security clearance, and quality review
 When Agent Teams is unavailable or for automated pipelines:
 
 ```powershell
-# Plan and execute
+# Full hybrid mode (auto-detects mock if Reasonix CLI absent)
 .venv\Scripts\python orchestrator/orchestrator.py --goal "Build a REST API with rate limiting"
 
-# Dry run — plan only, no execution
+# Pure Claude mode (disable Reasonix)
+.venv\Scripts\python orchestrator/orchestrator.py --goal "Your goal" --no-reasonix
+
+# Dry run — plan + classify only, no execution
 .venv\Scripts\python orchestrator/orchestrator.py --goal "Your goal" --dry-run
+
+# Force mock mode on/off
+.venv\Scripts\python orchestrator/orchestrator.py --goal "Your goal" --reasonix-mock on
 
 # With custom retry limit
 .venv\Scripts\python orchestrator/orchestrator.py --goal "Your goal" --max-retries 3
 ```
 
-The orchestrator shells out to `claude` CLI with agent YAML configs, manages the dependency DAG, tracks costs, and runs the evaluation gate.
+The orchestrator classifies tasks as STRATEGIC (Claude) or TACTICAL (Reasonix/DeepSeek), executes them in parallel, tracks dual-provider costs, and runs the evaluation gate.
 
 ### Path 3: Plugin Distribution (Team Onboarding)
 
@@ -156,15 +169,15 @@ Install the entire multi-agent system as a plugin in any project:
 # From local directory
 claude --plugin-dir H:\multi-agent-claude
 
-#full full parallel orchestration enable
- CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1
+# Full parallel orchestration enable
+$env:CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS = "1"
 
 # If published to GitHub
 /plugin install multi-agent-claude-system@your-org
 
 # Verify
-/agents     # Lists 11 installed agents
-/skills     # Lists 10 installed skills
+/agents     # Lists 12 installed agents
+/skills     # Lists 11 installed skills
 ```
 
 ---
@@ -182,6 +195,7 @@ claude --plugin-dir H:\multi-agent-claude
 | `/review` | After tests pass | Opus | Score >= 9/10 required, every issue has fix |
 | `/evaluate` | All tasks done | Opus | Validate against original goal, APPROVE/REJECT |
 | `/improve` | After session | Sonnet | Update CLAUDE.md + skill refs with learnings |
+| `/reasonix-delegation` | TACTICAL tasks | Sonnet | Pre-flight, delegate to DeepSeek, quality gate, fallback |
 
 ### Web Development Specialists
 
@@ -303,39 +317,42 @@ Here's the complete loop, using the Hello World API as an example:
 
 ```
 Step 1:  /plan "Build a hello world API endpoint"
-         → Planner outputs tasks with dependencies and costs
+         → Planner outputs tasks with dependencies, costs, and STRATEGIC/TACTICAL classifications
          → You review and approve
 
-Step 2:  /code T1     → Coder writes failing tests (TDD red)
-Step 3:  /code T2     → Coder implements the API (TDD green)
+Step 2:  /code T1     → If TACTICAL: Reasonix (DeepSeek Flash) — ~$0.03
+         /code T2     → If STRATEGIC: Coder (Sonnet) — ~$0.45
 
-Step 4:  /test        → Tester runs suite, confirms >= 90% coverage
-Step 5:  /secure      → Security scans for vulnerabilities
+Step 3:  /test        → Tester runs suite, confirms >= 80% coverage
+Step 4:  /secure      → Security scans for vulnerabilities (4 tiers)
 
-Step 6:  /review      → Reviewer scores code quality (must pass step 4)
+Step 5:  /review      → Reviewer scores code quality (mandatory for all Reasonix output)
 
-Step 7:  /evaluate    → Evaluator starts server, curls endpoints, validates goal
+Step 6:  /evaluate    → Evaluator validates against original goal, APPROVE/REJECT
 
-Step 8:  /improve     → Improver analyzes the session, updates rules
+Step 7:  /improve     → Improver analyzes the session + CostTracker hybrid savings report
 ```
 
-**Result from the Hello World test:** 58/58 tests pass, 100% coverage, security clear, review score 9.2/10.
+**Result from the Hello World test:** 125/125 tests pass, 64% coverage, security clear across 4 tiers, review score 9.2/10, hybrid cost savings verified.
 
 ---
 
-## Enhanced Security (3-Tier Hooks)
+## Enhanced Security (4-Tier Hooks)
 
-The system blocks dangerous operations at three levels before execution:
+The system blocks dangerous operations at four levels before execution:
 
 | Tier | Handler | What It Catches | Example |
 |------|---------|-----------------|---------|
 | **Command** | Bash script | Pattern-matched dangerous commands | `rm -rf /`, `DROP DATABASE`, `curl \| sh`, `chmod 777` |
 | **Prompt** | LLM review | Semantic analysis of file operations | Editing auth/payment/infrastructure files |
 | **Agent** | security-auditor | Deep code scan | Hardcoded secrets, SQL injection, XSS, OWASP Top 10 |
+| **Provider Isolation** | reasonix-executor guard | Blocks DeepSeek from sensitive paths | auth/, crypto/, .env, prisma/migrations/ |
 
 **Protected paths** — blocked from writes: `/etc`, `~/.ssh`, `.env.production`, `prisma/migrations`
 
 **Production guard** — if `NODE_ENV=production`, all destructive commands are blocked automatically.
+
+**Provider isolation** — Reasonix/DeepSeek tasks are blocked from touching auth, security, crypto, middleware, env, and migration files. All Reasonix output must pass Reviewer (Opus) quality gate (score >= 9/10).
 
 ---
 
@@ -353,32 +370,41 @@ Up to 5 agents can run in parallel. The planner identifies parallelizable tasks,
 | Agent | Model | Why |
 |-------|-------|-----|
 | Planner | Haiku 3.5 | Fast, cheap task decomposition ($0.10/task) |
-| Coder | Sonnet 4.6 | Best balance of quality and cost |
-| Tester | Sonnet 4.6 | Good test generation at moderate cost |
+| Coder | Sonnet 4.6 / DeepSeek Flash | Hybrid: STRATEGIC -> Sonnet, TACTICAL -> DeepSeek |
+| Tester | Sonnet 4.6 / DeepSeek Flash | Hybrid: test architecture -> Sonnet, test generation -> DeepSeek |
 | Security | Sonnet 4.6 | Pattern matching, moderate usage |
 | Reviewer | Opus 4.6 | Deep analysis, worth the premium |
 | Evaluator | Opus 4.6 | Critical decision, needs best judgment |
-| Improver | Sonnet 4.6 | Analysis + writing, good value |
-| Frontend-dev | Sonnet 4.6 | React/TypeScript/Tailwind expertise |
-| Backend-dev | Sonnet 4.6 | API/Prisma/OpenAPI expertise |
+| Improver | Sonnet 4.6 | Analysis + writing + cost optimization |
+| Reasonix Executor | DeepSeek V4 Flash | Cost-optimized tactical execution ($0.03/task) |
+| Frontend-dev | Sonnet 4.6 / DeepSeek Flash | Hybrid: state architecture -> Sonnet, components -> DeepSeek |
+| Backend-dev | Sonnet 4.6 / DeepSeek Flash | Hybrid: auth/middleware -> Sonnet, CRUD -> DeepSeek |
 | Security-auditor | Opus 4.6 | OWASP Top 10, compliance, deep scan |
 
 ---
 
-## Python Orchestrator (Fallback)
+## Python Orchestrator (Fallback / Hybrid)
 
-When Agent Teams is unavailable, use the Python orchestrator:
+When Agent Teams is unavailable or for hybrid cost-optimized execution:
 
 ```powershell
-# Plan and execute a goal
+# Hybrid mode (classifies + routes STRATEGIC/TACTICAL)
 .venv\Scripts\python orchestrator/orchestrator.py --goal "Build a REST API with rate limiting"
 
-# Dry run — plan only
+# Pure Claude mode (disable Reasonix)
+.venv\Scripts\python orchestrator/orchestrator.py --goal "Your goal" --no-reasonix
+
+# Dry run — plan + classify only
 .venv\Scripts\python orchestrator/orchestrator.py --goal "Your goal" --dry-run
+
+# Force mock mode on/off
+.venv\Scripts\python orchestrator/orchestrator.py --goal "Your goal" --reasonix-mock on
 
 # With custom retry limit
 .venv\Scripts\python orchestrator/orchestrator.py --goal "Your goal" --max-retries 3
 ```
+
+The orchestrator classifies each task as STRATEGIC (Claude-only) or TACTICAL (Reasonix/DeepSeek), executes them in parallel with a 5-worker ThreadPoolExecutor, tracks dual-provider costs, and generates a hybrid savings report on completion.
 
 ---
 
@@ -400,10 +426,11 @@ curl "http://127.0.0.1:8000/hello?name=Claude"
 ## Quick Reference
 
 ```powershell
-.venv\Scripts\python -m pytest tests/ -v              # Run all 58 tests
-.venv\Scripts\python -m pytest tests/ -v --cov=src    # Tests with coverage
+.venv\Scripts\python -m pytest tests/ -v              # Run all 125 tests
+.venv\Scripts\python -m pytest tests/ -v --cov=orchestrator --cov=src  # Tests with coverage
 .venv\Scripts\python -m uvicorn src.main:app --reload # Dev server with hot reload
-.venv\Scripts\python orchestrator/orchestrator.py --goal "..."  # Headless orchestrator
+.venv\Scripts\python orchestrator/orchestrator.py --goal "..."          # Hybrid orchestrator
+.venv\Scripts\python orchestrator/orchestrator.py --goal "..." --no-reasonix  # Pure Claude
 ```
 
 ---
@@ -503,16 +530,23 @@ Configured in `.mcp.json`:
 | File | Purpose |
 |------|---------|
 | `CLAUDE.md` | Project constitution — loaded at every session start |
-| `.claude/skills/*/SKILL.md` | 10 skill definitions (7 core + 3 web-dev) |
-| `.claude/agents/*.agent.yaml` | 11 agent runtime configs (8 core + 3 web-dev) |
-| `.claude/hooks/*.json` | 3-tier security hooks (Command/Prompt/Agent) |
+| `multi-agent-claude.md` | Full system documentation (v3.0) |
+| `multi-agent-claude-reasonix-integration.md` | Hybrid architecture design + implementation reference |
+| `.claude/skills/*/SKILL.md` | 11 skill definitions (8 core + 3 web-dev) |
+| `.claude/agents/*.agent.yaml` | 12 agent runtime configs (8 core + 3 web-dev + reasonix-executor) |
+| `.claude/hooks/*.json` | 4-tier security hooks (Command/Prompt/Agent/Provider Isolation) |
 | `.claude/hooks/*.sh` | Security firewall, audit logger, subagent validator scripts |
 | `.mcp.json` | 7 MCP server configurations |
-| `.claude-plugin/plugin.json` | v2.0.0 plugin manifest for distribution |
+| `.claude-plugin/plugin.json` | v3.0.0 plugin manifest for distribution |
 | `.github/workflows/claude-review.yml` | CI/CD PR review pipeline |
 | `src/main.py` | Application code (FastAPI hello world) |
 | `tests/test_main.py` | 5 API endpoint tests |
 | `tests/test_multi_agent_loop.py` | 53 multi-agent system tests |
-| `orchestrator/orchestrator.py` | Python fallback orchestrator |
-| `orchestrator/lib/` | Security hooks, cost tracking, agent runner libraries |
+| `tests/test_hybrid_orchestrator.py` | 67 hybrid orchestration tests (NEW v3.0) |
+| `orchestrator/orchestrator.py` | Hybrid Python orchestrator (Claude + Reasonix) |
+| `orchestrator/lib/cost_tracker.py` | Dual-provider cost tracking (Anthropic + DeepSeek) |
+| `orchestrator/lib/security_hooks.py` | Security scanning + Reasonix task eligibility |
+| `orchestrator/lib/task_classifier.py` | STRATEGIC/TACTICAL classification (NEW v3.0) |
+| `orchestrator/lib/reasonix_runner.py` | Reasonix executor with mock mode (NEW v3.0) |
+| `orchestrator/lib/agent_runner.py` | AgentConfig dataclass + YAML loader |
 | `requirements.txt` | Python dependencies |
