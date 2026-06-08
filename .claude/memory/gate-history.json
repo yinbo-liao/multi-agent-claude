@@ -947,6 +947,402 @@
       "failed": 0,
       "overall_status": "PASSED",
       "failed_gates": []
+    },
+    {
+      "timestamp": "2026-06-08T22:02:21.037004",
+      "target": "all",
+      "total": 2,
+      "passed": 2,
+      "failed": 0,
+      "overall_status": "PASSED",
+      "failed_gates": []
+    },
+    {
+      "timestamp": "2026-06-08T22:02:27.281991",
+      "target": "backend",
+      "total": 12,
+      "passed": 12,
+      "failed": 0,
+      "overall_status": "PASSED",
+      "failed_gates": []
+    },
+    {
+      "timestamp": "2026-06-08T22:02:27.405655",
+      "target": "all",
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "overall_status": "PASSED",
+      "failed_gates": []
+    },
+    {
+      "timestamp": "2026-06-08T22:02:28.149975",
+      "target": "backend",
+      "total": 12,
+      "passed": 12,
+      "failed": 0,
+      "overall_status": "PASSED",
+      "failed_gates": []
+    },
+    {
+      "timestamp": "2026-06-08T22:02:28.416024",
+      "target": "all",
+      "total": 2,
+      "passed": 2,
+      "failed": 0,
+      "overall_status": "PASSED",
+      "failed_gates": []
+    },
+    {
+      "timestamp": "2026-06-08T22:02:28.690290",
+      "target": "backend",
+      "total": 3,
+      "passed": 3,
+      "failed": 0,
+      "overall_status": "PASSED",
+      "failed_gates": []
+    },
+    {
+      "timestamp": "2026-06-08T22:02:29.437707",
+      "target": "all",
+      "total": 2,
+      "passed": 2,
+      "failed": 0,
+      "overall_status": "PASSED",
+      "failed_gates": []
+    },
+    {
+      "timestamp": "2026-06-08T22:02:30.142934",
+      "target": "backend",
+      "total": 12,
+      "passed": 12,
+      "failed": 0,
+      "overall_status": "PASSED",
+      "failed_gates": []
+    },
+    {
+      "timestamp": "2026-06-08T22:02:30.373758",
+      "target": "all",
+      "total": 2,
+      "passed": 2,
+      "failed": 0,
+      "overall_status": "PASSED",
+      "failed_gates": []
+    },
+    {
+      "timestamp": "2026-06-08T22:02:30.605424",
+      "target": "all",
+      "total": 2,
+      "passed": 2,
+      "failed": 0,
+      "overall_status": "PASSED",
+      "failed_gates": []
+    },
+    {
+      "timestamp": "2026-06-08T22:02:30.609381",
+      "target": "all",
+      "total": 0,
+      "passed": 0,
+      "failed": 0,
+      "overall_status": "PASSED",
+      "failed_gates": []
+    },
+    {
+      "timestamp": "2026-06-08T22:02:38.831795",
+      "target": "all",
+      "total": 2,
+      "passed": 2,
+      "failed": 0,
+      "overall_status": "PASSED",
+      "failed_gates": []
+    },
+    {
+      "timestamp": "2026-06-08T22:02:44.977898",
+      "target": "backend",
+      "total": 12,
+      "passed": 12,
+      "failed": 0,
+      "overall_status": "PASSED",
+      "failed_gates": []
+    },
+    {
+      "timestamp": "2026-06-08T22:02:45.091354",
+      "target": "all",
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "overall_status": "PASSED",
+      "failed_gates": []
+    },
+    {
+      "timestamp": "2026-06-08T22:02:45.755094",
+      "target": "backend",
+      "total": 12,
+      "passed": 12,
+      "failed": 0,
+      "overall_status": "PASSED",
+      "failed_gates": []
+    },
+    {
+      "timestamp": "2026-06-08T22:02:46.004047",
+      "target": "all",
+      "total": 2,
+      "passed": 2,
+      "failed": 0,
+      "overall_status": "PASSED",
+      "failed_gates": []
+    },
+    {
+      "timestamp": "2026-06-08T22:02:46.255304",
+      "target": "backend",
+      "total": 3,
+      "passed": 3,
+      "failed": 0,
+      "overall_status": "PASSED",
+      "failed_gates": []
+    },
+    {
+      "timestamp": "2026-06-08T22:02:46.964317",
+      "target": "all",
+      "total": 2,
+      "passed": 2,
+      "failed": 0,
+      "overall_status": "PASSED",
+      "failed_gates": []
+    },
+    {
+      "timestamp": "2026-06-08T22:02:47.620091",
+      "target": "backend",
+      "total": 12,
+      "passed": 12,
+      "failed": 0,
+      "overall_status": "PASSED",
+      "failed_gates": []
+    },
+    {
+      "timestamp": "2026-06-08T22:02:47.859948",
+      "target": "all",
+      "total": 2,
+      "passed": 2,
+      "failed": 0,
+      "overall_status": "PASSED",
+      "failed_gates": []
+    },
+    {
+      "timestamp": "2026-06-08T22:02:48.093275",
+      "target": "all",
+      "total": 2,
+      "passed": 2,
+      "failed": 0,
+      "overall_status": "PASSED",
+      "failed_gates": []
+    },
+    {
+      "timestamp": "2026-06-08T22:02:48.097275",
+      "target": "all",
+      "total": 0,
+      "passed": 0,
+      "failed": 0,
+      "overall_status": "PASSED",
+      "failed_gates": []
+    },
+    {
+      "timestamp": "2026-06-08T22:10:28.298849",
+      "target": "all",
+      "total": 2,
+      "passed": 2,
+      "failed": 0,
+      "overall_status": "PASSED",
+      "failed_gates": []
+    },
+    {
+      "timestamp": "2026-06-08T22:10:34.414649",
+      "target": "backend",
+      "total": 12,
+      "passed": 12,
+      "failed": 0,
+      "overall_status": "PASSED",
+      "failed_gates": []
+    },
+    {
+      "timestamp": "2026-06-08T22:10:34.528678",
+      "target": "all",
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "overall_status": "PASSED",
+      "failed_gates": []
+    },
+    {
+      "timestamp": "2026-06-08T22:10:35.203567",
+      "target": "backend",
+      "total": 12,
+      "passed": 12,
+      "failed": 0,
+      "overall_status": "PASSED",
+      "failed_gates": []
+    },
+    {
+      "timestamp": "2026-06-08T22:10:35.442530",
+      "target": "all",
+      "total": 2,
+      "passed": 2,
+      "failed": 0,
+      "overall_status": "PASSED",
+      "failed_gates": []
+    },
+    {
+      "timestamp": "2026-06-08T22:10:35.717888",
+      "target": "backend",
+      "total": 3,
+      "passed": 3,
+      "failed": 0,
+      "overall_status": "PASSED",
+      "failed_gates": []
+    },
+    {
+      "timestamp": "2026-06-08T22:10:36.424400",
+      "target": "all",
+      "total": 2,
+      "passed": 2,
+      "failed": 0,
+      "overall_status": "PASSED",
+      "failed_gates": []
+    },
+    {
+      "timestamp": "2026-06-08T22:10:37.095825",
+      "target": "backend",
+      "total": 12,
+      "passed": 12,
+      "failed": 0,
+      "overall_status": "PASSED",
+      "failed_gates": []
+    },
+    {
+      "timestamp": "2026-06-08T22:10:37.330713",
+      "target": "all",
+      "total": 2,
+      "passed": 2,
+      "failed": 0,
+      "overall_status": "PASSED",
+      "failed_gates": []
+    },
+    {
+      "timestamp": "2026-06-08T22:10:37.572202",
+      "target": "all",
+      "total": 2,
+      "passed": 2,
+      "failed": 0,
+      "overall_status": "PASSED",
+      "failed_gates": []
+    },
+    {
+      "timestamp": "2026-06-08T22:10:37.576203",
+      "target": "all",
+      "total": 0,
+      "passed": 0,
+      "failed": 0,
+      "overall_status": "PASSED",
+      "failed_gates": []
+    },
+    {
+      "timestamp": "2026-06-09T07:17:07.360954",
+      "target": "all",
+      "total": 2,
+      "passed": 2,
+      "failed": 0,
+      "overall_status": "PASSED",
+      "failed_gates": []
+    },
+    {
+      "timestamp": "2026-06-09T07:17:13.518826",
+      "target": "backend",
+      "total": 12,
+      "passed": 12,
+      "failed": 0,
+      "overall_status": "PASSED",
+      "failed_gates": []
+    },
+    {
+      "timestamp": "2026-06-09T07:17:13.631161",
+      "target": "all",
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "overall_status": "PASSED",
+      "failed_gates": []
+    },
+    {
+      "timestamp": "2026-06-09T07:17:14.306445",
+      "target": "backend",
+      "total": 12,
+      "passed": 12,
+      "failed": 0,
+      "overall_status": "PASSED",
+      "failed_gates": []
+    },
+    {
+      "timestamp": "2026-06-09T07:17:14.550012",
+      "target": "all",
+      "total": 2,
+      "passed": 2,
+      "failed": 0,
+      "overall_status": "PASSED",
+      "failed_gates": []
+    },
+    {
+      "timestamp": "2026-06-09T07:17:14.809576",
+      "target": "backend",
+      "total": 3,
+      "passed": 3,
+      "failed": 0,
+      "overall_status": "PASSED",
+      "failed_gates": []
+    },
+    {
+      "timestamp": "2026-06-09T07:17:15.524205",
+      "target": "all",
+      "total": 2,
+      "passed": 2,
+      "failed": 0,
+      "overall_status": "PASSED",
+      "failed_gates": []
+    },
+    {
+      "timestamp": "2026-06-09T07:17:16.200441",
+      "target": "backend",
+      "total": 12,
+      "passed": 12,
+      "failed": 0,
+      "overall_status": "PASSED",
+      "failed_gates": []
+    },
+    {
+      "timestamp": "2026-06-09T07:17:16.426302",
+      "target": "all",
+      "total": 2,
+      "passed": 2,
+      "failed": 0,
+      "overall_status": "PASSED",
+      "failed_gates": []
+    },
+    {
+      "timestamp": "2026-06-09T07:17:16.680377",
+      "target": "all",
+      "total": 2,
+      "passed": 2,
+      "failed": 0,
+      "overall_status": "PASSED",
+      "failed_gates": []
+    },
+    {
+      "timestamp": "2026-06-09T07:17:16.684394",
+      "target": "all",
+      "total": 0,
+      "passed": 0,
+      "failed": 0,
+      "overall_status": "PASSED",
+      "failed_gates": []
     }
   ],
   "thresholds": {
@@ -955,10 +1351,10 @@
     "max_history_entries": 500
   },
   "summary": {
-    "total_executions": 105,
-    "total_passed": 105,
+    "total_executions": 149,
+    "total_passed": 149,
     "total_failed": 0,
     "pass_rate": 100.0,
-    "last_execution": "2026-06-08T21:56:29.516515"
+    "last_execution": "2026-06-09T07:17:16.684394"
   }
 }

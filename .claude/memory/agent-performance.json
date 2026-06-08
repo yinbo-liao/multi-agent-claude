@@ -24,12 +24,12 @@
       "common_failures": [],
       "model": "claude-sonnet-4-6",
       "hybrid": true,
-      "tasks_failed": 21,
-      "total_cost_usd": 1.6300000000000003,
+      "tasks_failed": 41,
+      "total_cost_usd": 3.1099999999999994,
       "total_duration_s": 0.0,
       "total_gates_passed": 0,
       "total_gates_failed": 0,
-      "avg_cost_per_task_usd": 1.63,
+      "avg_cost_per_task_usd": 3.11,
       "avg_duration_s": 0.0
     },
     "tester": {
@@ -40,12 +40,12 @@
       "common_failures": [],
       "model": "claude-sonnet-4-6",
       "hybrid": true,
-      "tasks_failed": 9,
-      "total_cost_usd": 0.72,
+      "tasks_failed": 17,
+      "total_cost_usd": 1.36,
       "total_duration_s": 0.0,
       "total_gates_passed": 0,
       "total_gates_failed": 0,
-      "avg_cost_per_task_usd": 0.72,
+      "avg_cost_per_task_usd": 1.36,
       "avg_duration_s": 0.0
     },
     "security": {
@@ -88,7 +88,7 @@
       "common_failures": [],
       "model": "deepseek-v4-flash",
       "cache_hit_rate": 0.0,
-      "tasks_failed": 4,
+      "tasks_failed": 8,
       "total_cost_usd": 0.0,
       "total_duration_s": 0.0,
       "total_gates_passed": 0,
@@ -97,7 +97,7 @@
       "avg_duration_s": 0.0
     }
   },
-  "last_updated": "2026-06-08T21:56:29.627658",
+  "last_updated": "2026-06-09T07:17:16.790378",
   "description": "Per-agent performance metrics for continuous improvement tracking.",
   "version": "1.0.0"
 }
