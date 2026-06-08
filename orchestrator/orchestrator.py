@@ -14,8 +14,10 @@ import time
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 from concurrent.futures import ThreadPoolExecutor, as_completed
+
+import yaml
 
 # Ensure project root is on sys.path
 _project_root = Path(__file__).resolve().parent.parent
@@ -26,6 +28,11 @@ from orchestrator.lib.security_hooks import SecurityHook
 from orchestrator.lib.cost_tracker import CostTracker as LibCostTracker, CostEntry
 from orchestrator.lib.task_classifier import TaskClassifier, ClassificationResult
 from orchestrator.lib.reasonix_runner import ReasonixRunner, ReasonixResult
+from orchestrator.lib.gate_runner import GateRunner, GateReport
+from orchestrator.lib.spec_to_tasks import SpecToTasks
+from orchestrator.lib.gate_history import GateHistoryAnalyzer
+from orchestrator.lib.agent_performance import AgentPerformanceTracker
+from orchestrator.lib.auto_improver import AutoImprover
 
 # --- Configuration ---
 
@@ -49,8 +56,13 @@ MODEL_PRICING = {
 
 # Always-strategic agents — these never route to Reasonix
 STRATEGIC_ONLY_AGENTS = frozenset({
-    "planner", "security", "security-auditor",
+    "security", "security-auditor",
     "reviewer", "evaluator", "governor", "improver",
+})
+
+# Agents that can produce REASONING-classified tasks (spec generation, architecture)
+REASONING_CAPABLE_AGENTS = frozenset({
+    "planner", "api-design",
 })
 
 
@@ -222,14 +234,37 @@ class MultiAgentOrchestrator:
         return tasks
 
     def _classify_task(self, task: Task) -> ClassificationResult:
-        """Classify a task and determine routing."""
+        """Classify a task and determine routing.
+
+        Returns ClassificationResult with STRATEGIC/TACTICAL/REASONING.
+        REASONING tasks route to reasoning models for spec/architecture work.
+        """
         # Always-strategic agents bypass classification
         if task.agent in STRATEGIC_ONLY_AGENTS:
             return ClassificationResult(
                 classification="STRATEGIC", confidence=1.0,
                 reasons=[f"Agent '{task.agent}' is always STRATEGIC"],
                 recommended_provider="anthropic",
+                recommended_model="claude-opus-4-6",
             )
+        # Reasoning-capable agents may produce REASONING-classified tasks
+        if task.agent in REASONING_CAPABLE_AGENTS:
+            result = self.classifier.classify(
+                task.description, task.target_files, task.agent
+            )
+            # Confirm planner tasks with design content route appropriately
+            if task.agent == "planner" and result.classification == "STRATEGIC":
+                desc_lower = task.description.lower()
+                design_signals = ("spec", "design", "architecture", "plan",
+                                "analysis", "evaluate", "recommend")
+                if any(kw in desc_lower for kw in design_signals):
+                    return ClassificationResult(
+                        classification="REASONING", confidence=0.75,
+                        reasons=["Planner agent with spec/design work"],
+                        recommended_provider="resonix",
+                        recommended_model="resonix-reasoner-v2",
+                    )
+            return result
         # Use the classifier for hybrid agents (coder, tester, etc.)
         return self.classifier.classify(
             task.description, task.target_files, task.agent
@@ -286,9 +321,17 @@ class MultiAgentOrchestrator:
                         task.status = "pending"
 
     def _execute_task(self, task: Task) -> Dict:
-        """Execute a single task via the appropriate provider."""
+        """Execute a single task via the appropriate provider.
+
+        Routing:
+        - STRATEGIC → Claude (anthropic)
+        - TACTICAL  → Reasonix/DeepSeek (falls back to Claude)
+        - REASONING → Claude with specialized reasoning prompt (or Resonix when available)
+        """
         if task.provider == "deepseek" and self.reasonix is not None:
             return self._execute_reasonix(task)
+        elif task.classification == "REASONING":
+            return self._execute_reasoning(task)
         else:
             return self._execute_claude(task)
 
@@ -330,6 +373,82 @@ class MultiAgentOrchestrator:
         task.provider = "anthropic"
         return result
 
+    def _execute_reasoning(self, task: Task) -> Dict:
+        """Execute a REASONING-classified task.
+
+        Currently routes to Claude with a reasoning-oriented prompt.
+        When Resonix/Reasonix reasoning API is available, this will
+        route to the reasoning model instead.
+        """
+        # Build a reasoning-oriented prompt
+        prompt = (
+            f"REASONING TASK — Provide thorough analysis and structured output.\n\n"
+            f"Task: {task.description}\n"
+            f"Acceptance Criteria: {task.acceptance}\n\n"
+            f"Instructions:\n"
+            f"1. Think step by step through the problem\n"
+            f"2. Consider trade-offs and alternatives\n"
+            f"3. Output structured, well-reasoned results\n"
+            f"4. Include specific measurements and targets where applicable\n"
+        )
+        result = self.runner.run_agent(
+            "planner", task, prompt  # Use planner agent for reasoning tasks
+        )
+        task.provider = "anthropic"  # TODO: route to Resonix when available
+        return result
+
+    def plan_from_spec(self, spec_path: str) -> List[Task]:
+        """Generate a task list from an OpenSpec YAML specification.
+
+        Uses the SpecToTasks generator to extract structured tasks
+        with auto-classification and dependency ordering.
+
+        Args:
+            spec_path: Path to an OpenSpec YAML file.
+
+        Returns:
+            List of Task objects ready for execution.
+        """
+        generator = SpecToTasks(classifier=self.classifier)
+
+        try:
+            task_dicts = generator.generate_from_spec(spec_path)
+        except FileNotFoundError:
+            raise RuntimeError(f"Spec file not found: {spec_path}")
+        except yaml.YAMLError as e:
+            raise RuntimeError(f"Invalid YAML in spec: {e}")
+
+        if not task_dicts:
+            raise RuntimeError(f"No tasks extracted from spec: {spec_path}")
+
+        tasks = []
+        for td in task_dicts:
+            task = Task(
+                id=td["id"],
+                agent=td["agent"],
+                description=td["description"],
+                dependencies=td.get("dependencies", []),
+                acceptance=td.get("acceptance", ""),
+                target_files=td.get("target_files", []),
+                classification=td.get("classification", ""),
+                provider=td.get("provider", ""),
+            )
+            tasks.append(task)
+            self.tasks[task.id] = task
+
+        summary = generator.get_task_summary(task_dicts)
+        strategic = summary["by_classification"].get("STRATEGIC", 0)
+        tactical = summary["by_classification"].get("TACTICAL", 0)
+        reasoning = summary["by_classification"].get("REASONING", 0)
+        print(
+            f"   Generated {len(tasks)} tasks from spec: "
+            f"{strategic} STRATEGIC, {tactical} TACTICAL, "
+            f"{reasoning} REASONING "
+            f"(avg complexity: {summary['avg_complexity']})"
+        )
+
+        return tasks
+
     def evaluate(self, goal: str, tasks: List[Task]) -> Dict:
         prompt = (
             f"Goal: {goal}\n"
@@ -340,22 +459,129 @@ class MultiAgentOrchestrator:
             "evaluator", Task("eval", "evaluator", "Evaluate"), prompt
         )
 
+    def run_gates(self, target: str = "all", fail_fast: bool = False) -> GateReport:
+        """Run all configured quality gates.
+
+        Args:
+            target: Target layer (backend, frontend, all).
+            fail_fast: If True, stop on first gate failure.
+
+        Returns:
+            GateReport with full results, summary, and recommendations.
+        """
+        print("Running quality gates...")
+        runner = GateRunner()
+        report = runner.run_all(target=target, fail_fast=fail_fast)
+
+        if report.all_passed:
+            print(f"   All {report.summary['total']} gates passed ({report.pass_rate:.0f}%)")
+        else:
+            print(f"   {report.summary['failed']} gates failed, "
+                  f"{report.summary['passed']} passed, "
+                  f"{report.summary['errors']} errors")
+            for rec in report.recommendations:
+                print(f"   [{rec['gate_id']}] {rec['name']}: {rec['suggestion'][:80]}")
+
+        return report
+
     def improve(self, tasks: List[Task]) -> Dict:
-        """Run the improver agent and return the hybrid cost report."""
+        """Run the improver agent and return the hybrid cost report.
+
+        Also runs the memory/feedback cycle: analyzes gate history,
+        tracks agent performance, and suggests auto-improvements.
+        """
         hybrid_report = self.cost_tracker.get_hybrid_report()
+        memory_insights = self._run_memory_cycle(tasks, hybrid_report)
 
         prompt = (
             f"Analyze execution and suggest improvements.\n"
             f"Tasks: {[t.__dict__ for t in tasks]}\n"
             f"Cost Report: {json.dumps(hybrid_report, indent=2)}\n"
+            f"Memory Insights: {json.dumps(memory_insights, indent=2)}\n"
             f"Focus on: classification accuracy, fallback reduction, "
-            f"STRATEGIC/TACTICAL routing optimization."
+            f"STRATEGIC/TACTICAL/REASONING routing optimization."
         )
         result = self.runner.run_agent(
             "improver", Task("improve", "improver", "Improve"), prompt
         )
         result["hybrid_report"] = hybrid_report
+        result["memory_insights"] = memory_insights
         return result
+
+    def _run_memory_cycle(
+        self, tasks: List[Task], hybrid_report: Dict
+    ) -> Dict[str, Any]:
+        """Run the memory/feedback cycle after execution.
+
+        Analyzes gate history patterns, tracks agent performance,
+        and triggers auto-improvements when applicable.
+
+        Args:
+            tasks: Completed task list.
+            hybrid_report: Cost report from the session.
+
+        Returns:
+            Dict with pattern insights, performance updates, and suggestions.
+        """
+        # 1. Analyze gate history for patterns
+        gate_analyzer = GateHistoryAnalyzer()
+        health = gate_analyzer.get_health_report()
+
+        # 2. Track agent performance
+        perf_tracker = AgentPerformanceTracker()
+        for task in tasks:
+            perf_tracker.record_task(
+                agent_name=task.agent,
+                task_id=task.id,
+                result={
+                    "status": task.status,
+                    "cost_usd": task.cost,
+                    "duration_s": 0.0,
+                    "gate_results": {"passed": 0, "failed": 0},
+                },
+            )
+        perf_tracker.save()
+        efficiency = perf_tracker.get_efficiency_report()
+
+        # 3. Run auto-improver
+        improver = AutoImprover()
+        analysis = improver.analyze()
+        auto_results = improver.apply_all_auto()
+
+        # 4. Collect insights
+        patterns = health.get("patterns", [])
+        recommendations = health.get("recommendations", [])
+
+        if patterns:
+            print(f"\n=== Memory Feedback ===")
+            print(f"   Gate Health: {health['overview']['pass_rate']}% pass rate "
+                  f"({health['overview']['trend']})")
+            print(f"   Patterns detected: {len(patterns)}")
+            for p in patterns[:3]:
+                print(f"   [{p['gate_id']}] {p['gate_name']}: {p['frequency']}x failures")
+            auto_count = sum(1 for r in auto_results if r.get("status") == "applied")
+            if auto_count:
+                print(f"   Auto-improvements applied: {auto_count}")
+            if recommendations:
+                print(f"   Top recommendation: {recommendations[0]['description'][:80]}...")
+
+        return {
+            "gate_health": {
+                "pass_rate": health["overview"]["pass_rate"],
+                "trend": health["overview"]["trend"],
+                "patterns": patterns,
+            },
+            "agent_efficiency": {
+                "total_cost": efficiency["overview"]["total_cost_usd"],
+                "avg_efficiency": efficiency["overview"]["avg_efficiency"],
+                "degrading_agents": len(efficiency.get("degrading_agents", [])),
+            },
+            "improvements": {
+                "suggested": analysis["actions_available"],
+                "auto_applied": sum(1 for r in auto_results if r.get("status") == "applied"),
+                "log": improver.get_improvement_log(limit=5),
+            },
+        }
 
     def run(self, goal: str, max_retries: int = 2) -> Dict:
         print(f"Goal: {goal}")
@@ -377,6 +603,9 @@ class MultiAgentOrchestrator:
                 if attempt == max_retries:
                     return {"status": "failed", "reason": str(e)}
                 continue
+
+            # Run quality gates after execution
+            gate_report = self.run_gates(target="all", fail_fast=False)
 
             print("Evaluating...")
             eval_result = self.evaluate(goal, tasks)
@@ -405,6 +634,11 @@ class MultiAgentOrchestrator:
                     "tasks": [t.__dict__ for t in tasks],
                     "cost": self.cost_tracker.total_cost,
                     "hybrid_report": hybrid_report,
+                    "gate_report": {
+                        "all_passed": gate_report.all_passed,
+                        "summary": gate_report.summary,
+                        "recommendations": gate_report.recommendations,
+                    },
                 }
             else:
                 print(f"   Evaluation failed: {eval_result.get('output', 'Unknown')}")

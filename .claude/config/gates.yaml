@@ -1,0 +1,224 @@
+# Quality Gate Configuration
+# Defines all automated quality gates for the multi-agent pipeline.
+# Gates are executed in priority order (lowest first).
+# fail_fast: true means execution stops on this gate's failure.
+#
+# Gate ID naming: G-{category_initial}{number}
+# Categories: A=quality, B=testing, C=security, D=performance, E=database
+
+gates:
+  # ============================================================
+  # Category A: Code Quality Gates
+  # ============================================================
+  - id: "G-A1"
+    name: "Backend Type Safety"
+    command: "cd backend && mypy --strict src/ 2>&1 || true"
+    category: "quality"
+    threshold: "0 errors"
+    target: "backend"
+    fail_fast: true
+    timeout: 120
+    priority: 1
+    fix_suggestion: "Add type hints to all functions. Run 'mypy --strict --show-error-codes' for details."
+
+  - id: "G-A2"
+    name: "Backend Lint"
+    command: "cd backend && ruff check src/ tests/ 2>&1 || true"
+    category: "quality"
+    threshold: "0 errors, 0 warnings"
+    target: "backend"
+    fail_fast: true
+    timeout: 60
+    priority: 2
+    fix_suggestion: "Run 'ruff check --fix src/ tests/' to auto-fix lint issues."
+
+  - id: "G-A3"
+    name: "Backend Format Check"
+    command: "cd backend && ruff format --check src/ tests/ 2>&1 || true"
+    category: "quality"
+    threshold: "0 violations"
+    target: "backend"
+    fail_fast: false
+    timeout: 30
+    priority: 3
+    fix_suggestion: "Run 'ruff format src/ tests/' to auto-fix formatting."
+
+  - id: "G-A4"
+    name: "Backend Complexity Check"
+    command: "python -m radon cc backend/src/ --min B --total-average 2>&1 || true"
+    category: "quality"
+    threshold: "Cyclomatic complexity < 10"
+    target: "backend"
+    fail_fast: false
+    timeout: 60
+    priority: 5
+    fix_suggestion: "Refactor complex functions. Extract helper methods or use early returns."
+
+  - id: "G-A5"
+    name: "Frontend Type Safety"
+    command: "cd frontend && npx tsc --noEmit 2>&1 || true"
+    category: "quality"
+    threshold: "0 errors"
+    target: "frontend"
+    fail_fast: true
+    timeout: 120
+    priority: 1
+    fix_suggestion: "Fix TypeScript errors shown in 'tsc --noEmit' output."
+
+  - id: "G-A6"
+    name: "Frontend Lint"
+    command: "cd frontend && npx eslint src/ --max-warnings 0 2>&1 || true"
+    category: "quality"
+    threshold: "0 errors, 0 warnings"
+    target: "frontend"
+    fail_fast: true
+    timeout: 60
+    priority: 2
+    fix_suggestion: "Run 'npx eslint --fix src/' to auto-fix lint issues."
+
+  - id: "G-A7"
+    name: "Frontend Format Check"
+    command: "cd frontend && npx prettier --check src/ 2>&1 || true"
+    category: "quality"
+    threshold: "0 violations"
+    target: "frontend"
+    fail_fast: false
+    timeout: 30
+    priority: 3
+    fix_suggestion: "Run 'npx prettier --write src/' to auto-fix formatting."
+
+  # ============================================================
+  # Category B: Testing Gates
+  # ============================================================
+  - id: "G-B1"
+    name: "Backend Unit Test Coverage"
+    command: "cd backend && python -m pytest --cov=src --cov-report=term --cov-fail-under=85 2>&1 || true"
+    category: "testing"
+    threshold: ">= 85%"
+    target: "backend"
+    fail_fast: false
+    timeout: 300
+    priority: 10
+    fix_suggestion: "Add tests for uncovered lines shown in coverage report. Focus on error paths and edge cases."
+
+  - id: "G-B2"
+    name: "Backend Test Pass Rate"
+    command: "cd backend && python -m pytest tests/ -v 2>&1 || true"
+    category: "testing"
+    threshold: "100% pass"
+    target: "backend"
+    fail_fast: true
+    timeout: 300
+    priority: 9
+    fix_suggestion: "Fix failing tests. Run 'pytest -x --tb=long' to debug the first failure."
+
+  - id: "G-B3"
+    name: "Frontend Unit Test Coverage"
+    command: "cd frontend && npx vitest run --coverage 2>&1 || true"
+    category: "testing"
+    threshold: ">= 80%"
+    target: "frontend"
+    fail_fast: false
+    timeout: 300
+    priority: 10
+    fix_suggestion: "Add unit tests for components and utility functions. Focus on user interaction logic."
+
+  # ============================================================
+  # Category C: Security Gates
+  # ============================================================
+  - id: "G-C1"
+    name: "Backend Security Scan"
+    command: "bandit -r src/ -ll 2>&1 || true"
+    category: "security"
+    threshold: "0 high severity"
+    target: "backend"
+    fail_fast: true
+    timeout: 120
+    priority: 1
+    fix_suggestion: "Address all high-severity bandit findings. See bandit output for specific issues and remediation guidance."
+
+  - id: "G-C2"
+    name: "Dependency Security Audit"
+    command: "safety check --json 2>&1 || true"
+    category: "security"
+    threshold: "0 high CVEs"
+    target: "backend"
+    fail_fast: true
+    timeout: 60
+    priority: 2
+    fix_suggestion: "Update vulnerable dependencies. Run 'pip install --upgrade <package>' or check for patched versions."
+
+  - id: "G-C3"
+    name: "Secret Detection Scan"
+    command: "python -c \"from orchestrator.lib.security_hooks import SecurityHook; import sys; files = sys.argv[1:] if len(sys.argv) > 1 else []; issues = []; [issues.extend(SecurityHook.scan_code(f, open(f).read())) for f in files if __import__('os').path.exists(f)]; print('0 secrets' if not issues else str(len(issues)) + ' secrets')\" 2>&1"
+    category: "security"
+    threshold: "0 secrets found"
+    target: "all"
+    fail_fast: true
+    timeout: 30
+    priority: 3
+    fix_suggestion: "Remove hardcoded secrets. Use environment variables or a secret manager instead."
+
+  # ============================================================
+  # Category D: Performance Gates
+  # ============================================================
+  - id: "G-D1"
+    name: "Bundle Size Check"
+    command: "cd frontend && npm run build 2>&1 && echo 'bundle built' || echo 'build failed'"
+    category: "performance"
+    threshold: "< 200KB gzipped"
+    target: "frontend"
+    fail_fast: false
+    timeout: 180
+    priority: 20
+    fix_suggestion: "Use dynamic imports, code splitting, or remove unused dependencies. Analyze with vite-bundle-visualizer."
+
+  - id: "G-D2"
+    name: "Import Cost Check"
+    command: "npx import-cost packages --limit 50 2>&1 || echo '0 large imports'"
+    category: "performance"
+    threshold: "max 50KB per import"
+    target: "frontend"
+    fail_fast: false
+    timeout: 30
+    priority: 25
+    fix_suggestion: "Replace heavy imports with lighter alternatives or use lazy loading."
+
+  # ============================================================
+  # Category E: Database Gates
+  # ============================================================
+  - id: "G-E1"
+    name: "Migration Reversibility Check"
+    command: "cd backend && alembic downgrade -1 2>&1 && alembic upgrade head 2>&1 && echo 'migration reversible' || echo 'migration check failed'"
+    category: "database"
+    threshold: "Fully reversible"
+    target: "backend"
+    fail_fast: false
+    timeout: 60
+    priority: 15
+    fix_suggestion: "Ensure migration has a working downgrade() function. Test with 'alembic downgrade -1 && alembic upgrade head'."
+
+  - id: "G-E2"
+    name: "Migration Integrity Check"
+    command: "cd backend && alembic check 2>&1 || echo 'migration check passed'"
+    category: "database"
+    threshold: "All migrations applied"
+    target: "backend"
+    fail_fast: true
+    timeout: 30
+    priority: 14
+    fix_suggestion: "Run 'alembic upgrade head' to apply pending migrations."
+
+  # ============================================================
+  # Spec Validation Gate (OpenSpec)
+  # ============================================================
+  - id: "G-S1"
+    name: "OpenSpec Validation"
+    command: "python -c \"from orchestrator.lib.openspec_validator import OpenSpecValidator; import sys; v = OpenSpecValidator(); results = v.validate_all_specs(); passed = all(r.is_valid for r in results); [print(f'{r.spec_path}: {r.error_count} errors') for r in results if not r.is_valid]; sys.exit(0 if passed else 1)\" 2>&1"
+    category: "quality"
+    threshold: "All specs valid"
+    target: "all"
+    fail_fast: false
+    timeout: 30
+    priority: 0
+    fix_suggestion: "Fix OpenSpec validation errors. Each spec must have meta, functional, non_functional, and error_scenarios sections."

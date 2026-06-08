@@ -94,7 +94,8 @@ class TestTaskClassifier:
         assert result.classification == "TACTICAL"
 
     def test_always_strategic_agents(self):
-        for agent in ("security", "reviewer", "evaluator", "governor", "planner"):
+        # Note: "planner" is now REASONING_CAPABLE, not STRATEGIC_ONLY
+        for agent in ("security", "reviewer", "evaluator", "governor"):
             result = self.classifier.classify(
                 "Write a simple hello world function",
                 task_agent=agent

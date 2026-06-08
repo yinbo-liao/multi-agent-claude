@@ -1,0 +1,58 @@
+# Sub-Agent CLI Configuration
+# Model routing, prompt paths, and gate configuration references.
+
+models:
+  reasoning:
+    provider: resonix
+    model: resonix-reasoner-v2
+    api_key_env: RESONIX_API_KEY
+    endpoint: https://api.resonix.ai/v1/chat/completions
+    max_tokens: 8000
+    temperature: 0.1
+    timeout: 120
+    cost_per_1k_input: 0.015
+    cost_per_1k_output: 0.060
+
+  coding:
+    provider: deepseek
+    model: deepseek-coder-v2
+    api_key_env: DEEPSEEK_API_KEY
+    endpoint: https://api.deepseek.com/v1/chat/completions
+    max_tokens: 8000
+    temperature: 0.2
+    timeout: 60
+    cost_per_1k_input: 0.0014
+    cost_per_1k_output: 0.0028
+
+  review:
+    provider: deepseek
+    model: deepseek-chat-v2
+    api_key_env: DEEPSEEK_API_KEY
+    endpoint: https://api.deepseek.com/v1/chat/completions
+    max_tokens: 4000
+    temperature: 0.1
+    timeout: 60
+    cost_per_1k_input: 0.0014
+    cost_per_1k_output: 0.0028
+
+routing:
+  spec_generation: reasoning
+  architecture_design: reasoning
+  security_audit: reasoning
+  performance_analysis: reasoning
+  backend_code: coding
+  frontend_code: coding
+  test_generation: coding
+  code_review: review
+  default: coding
+
+specs_dir: specs
+output_dir: .subagent-output
+gate_dir: .claude/gates
+memory_dir: .claude/memory
+prompts_dir: tools/subagent/prompts
+
+logging:
+  level: INFO
+  file: .claude/logs/subagent.log
+  format: json

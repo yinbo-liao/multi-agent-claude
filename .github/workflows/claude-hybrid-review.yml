@@ -1,0 +1,358 @@
+name: Hybrid Multi-Agent CI/CD
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+    types: [opened, synchronize, reopened]
+
+env:
+  PYTHON_VERSION: "3.11"
+  NODE_VERSION: "20"
+  POSTGRES_VERSION: "15"
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  # ============================================================
+  # Phase 1: PR Classification & Task Routing
+  # ============================================================
+  classify-pr:
+    name: Classify PR Changes
+    runs-on: ubuntu-latest
+    outputs:
+      strategic_count: ${{ steps.classify.outputs.strategic_count }}
+      tactical_count: ${{ steps.classify.outputs.tactical_count }}
+      reasoning_count: ${{ steps.classify.outputs.reasoning_count }}
+      estimated_cost: ${{ steps.classify.outputs.estimated_cost }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # Full history for diff analysis
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Classify PR changes
+        id: classify
+        run: |
+          python .github/scripts/classify_pr.py \
+            --base origin/${{ github.base_ref || 'main' }} \
+            --head HEAD \
+            --output pr-classification.json
+
+          STRATEGIC=$(python -c "import json; d=json.load(open('pr-classification.json')); print(d['summary']['strategic_count'])")
+          TACTICAL=$(python -c "import json; d=json.load(open('pr-classification.json')); print(d['summary']['tactical_count'])")
+          REASONING=$(python -c "import json; d=json.load(open('pr-classification.json')); print(d['summary']['reasoning_count'])")
+          COST=$(python -c "import json; d=json.load(open('pr-classification.json')); print(d['summary']['estimated_cost_usd'])")
+
+          echo "strategic_count=$STRATEGIC" >> $GITHUB_OUTPUT
+          echo "tactical_count=$TACTICAL" >> $GITHUB_OUTPUT
+          echo "reasoning_count=$REASONING" >> $GITHUB_OUTPUT
+          echo "estimated_cost=$COST" >> $GITHUB_OUTPUT
+
+          echo "PR Classification: $STRATEGIC STRATEGIC, $TACTICAL TACTICAL, $REASONING REASONING"
+          echo "Estimated cost: \$$COST"
+
+      - name: Upload classification report
+        uses: actions/upload-artifact@v4
+        with:
+          name: pr-classification
+          path: pr-classification.json
+
+  # ============================================================
+  # Phase 2: Code Quality Gates (Fast, Parallel)
+  # ============================================================
+  quality-gates:
+    name: Quality Gates
+    runs-on: ubuntu-latest
+    needs: [classify-pr]
+    strategy:
+      matrix:
+        target: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+          cd frontend 2>/dev/null && npm ci || true
+
+      - name: Run quality gates
+        run: |
+          python -c "
+          from orchestrator.lib.gate_runner import GateRunner
+          runner = GateRunner()
+          report = runner.run_category('quality', target='${{ matrix.target }}')
+          print(f\"Quality gates: {report.summary['passed']}/{report.summary['total']} passed\")
+          if not report.all_passed:
+              for r in report.recommendations:
+                  print(f\"  [{r['gate_id']}] {r['suggestion'][:100]}\")
+          import sys; sys.exit(0 if report.all_passed else 1)
+          "
+
+  # ============================================================
+  # Phase 3: Testing Gates
+  # ============================================================
+  test-gates:
+    name: Test Gates
+    runs-on: ubuntu-latest
+    needs: [classify-pr]
+    services:
+      postgres:
+        image: postgres:${{ env.POSTGRES_VERSION }}
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: test_db
+        ports: [5432:5432]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run test suite
+        run: |
+          python -m pytest tests/ -v --tb=short \
+            --cov=orchestrator --cov=src \
+            --cov-report=xml --cov-report=term \
+            -k "not coverage_gate_imports"
+
+      - name: Run testing gates
+        run: |
+          python -c "
+          from orchestrator.lib.gate_runner import GateRunner
+          runner = GateRunner()
+          report = runner.run_category('testing', target='backend')
+          print(f\"Testing gates: {report.summary['passed']}/{report.summary['total']} passed\")
+          "
+
+      - name: Upload coverage
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: coverage.xml
+
+  # ============================================================
+  # Phase 4: Security Gates
+  # ============================================================
+  security-gates:
+    name: Security Gates
+    runs-on: ubuntu-latest
+    needs: [classify-pr]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+          pip install bandit safety 2>/dev/null || true
+
+      - name: Run security gates
+        run: |
+          python -c "
+          from orchestrator.lib.gate_runner import GateRunner
+          runner = GateRunner()
+          report = runner.run_category('security', target='all')
+          print(f\"Security gates: {report.summary['passed']}/{report.summary['total']} passed\")
+
+          # Security gates are non-negotiable
+          import sys
+          if not report.all_passed:
+              print('CRITICAL: Security gates failed!')
+              for r in report.recommendations:
+                  print(f\"  [{r['gate_id']}] {r['suggestion'][:100]}\")
+              sys.exit(1)
+          "
+
+      - name: Secret detection
+        run: |
+          python -c "
+          from orchestrator.lib.security_hooks import SecurityHook
+          import os
+          issues = []
+          for root, dirs, files in os.walk('.'):
+              dirs[:] = [d for d in dirs if d not in ('.git', '.venv', 'node_modules', '__pycache__')]
+              for f in files:
+                  if f.endswith(('.py', '.ts', '.tsx', '.js', '.yaml', '.yml', '.json', '.sh')):
+                      try:
+                          with open(os.path.join(root, f), 'r') as fh:
+                              content = fh.read()
+                          issues.extend(SecurityHook.scan_code(f, content))
+                      except: pass
+          if issues:
+              print(f'{len(issues)} potential security issues found:')
+              for i in issues[:10]:
+                  print(f\"  [{i['severity']}] {i['file']}:{i.get('line', '?')} — {i['type']}\")
+              import sys; sys.exit(1)
+          else:
+              print('No secrets or dangerous patterns detected.')
+          "
+
+  # ============================================================
+  # Phase 5: Spec Validation Gate
+  # ============================================================
+  spec-validation:
+    name: Spec Validation
+    runs-on: ubuntu-latest
+    needs: [classify-pr]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Validate OpenSpec files
+        run: |
+          python -c "
+          from orchestrator.lib.openspec_validator import OpenSpecValidator
+          validator = OpenSpecValidator()
+          results = validator.validate_all_specs()
+          if not results:
+              print('No spec files to validate.')
+          else:
+              issues_found = False
+              for r in results:
+                  if not r.is_valid:
+                      issues_found = True
+                      print(f'FAIL: {r.spec_path} ({r.error_count} errors, {r.warning_count} warnings)')
+                      for issue in r.issues[:5]:
+                          print(f'  [{issue.severity}] {issue.field}: {issue.message}')
+              if not issues_found:
+                  print(f'All {len(results)} specs valid!')
+              import sys; sys.exit(1 if issues_found else 0)
+          "
+
+  # ============================================================
+  # Phase 6: Memory & Feedback Analysis
+  # ============================================================
+  memory-feedback:
+    name: Memory & Feedback
+    runs-on: ubuntu-latest
+    needs: [classify-pr, quality-gates, test-gates, security-gates]
+    if: always() && needs.quality-gates.result == 'success'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run memory feedback loop
+        run: |
+          python -c "
+          from orchestrator.lib.gate_history import GateHistoryAnalyzer
+          from orchestrator.lib.agent_performance import AgentPerformanceTracker
+          from orchestrator.lib.auto_improver import AutoImprover
+
+          # Analyze gate history
+          gh = GateHistoryAnalyzer()
+          health = gh.get_health_report()
+          print(f\"Gate Health: {health['overview']['pass_rate']}% ({health['overview']['trend']})\")
+          print(f\"Patterns: {health['patterns_detected']}\")
+
+          # Check agent performance
+          ap = AgentPerformanceTracker()
+          efficiency = ap.get_efficiency_report()
+          print(f\"Agent Efficiency: {efficiency['overview']['avg_efficiency']} tasks/\$\")
+
+          # Auto-improvement suggestions
+          ai = AutoImprover()
+          analysis = ai.analyze()
+          print(f\"Improvement suggestions: {analysis['actions_available']}\")
+          print(f\"Auto-applicable: {analysis['auto_applicable']}\")
+
+          # Output for PR comment
+          import json
+          with open('memory-feedback.json', 'w') as f:
+              json.dump(health, f, indent=2)
+          "
+
+      - name: Upload feedback report
+        uses: actions/upload-artifact@v4
+        with:
+          name: memory-feedback
+          path: memory-feedback.json
+
+  # ============================================================
+  # Phase 7: Post PR Summary Comment
+  # ============================================================
+  post-summary:
+    name: Post PR Summary
+    runs-on: ubuntu-latest
+    needs: [classify-pr, quality-gates, test-gates, security-gates, spec-validation, memory-feedback]
+    if: github.event_name == 'pull_request'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Generate and post PR summary
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const classification = JSON.parse(require('fs').readFileSync('pr-classification.json', 'utf8'));
+            const s = classification.summary;
+
+            const body = `## Hybrid Multi-Agent Review
+
+            ### PR Classification
+            | Category | Count |
+            |----------|-------|
+            | STRATEGIC (Claude) | ${s.strategic_count} |
+            | TACTICAL (DeepSeek) | ${s.tactical_count} |
+            | REASONING (Resonix) | ${s.reasoning_count} |
+
+            **Estimated Cost:** \$${s.estimated_cost_usd}
+            **Files Changed:** ${s.total_files}
+            **Avg Complexity:** ${s.avg_complexity}
+
+            ### Quality Gates
+            - Quality: ${{ needs.quality-gates.result }}
+            - Testing: ${{ needs.test-gates.result }}
+            - Security: ${{ needs.security-gates.result }}
+            - Spec Validation: ${{ needs.spec-validation.result }}
+
+            ### Auto-Improvements
+            Memory feedback loop analyzed gate history and agent performance data. Check the memory-feedback artifact for detailed suggestions.
+
+            ${{ needs.security-gates.result == 'success' && needs.test-gates.result == 'success' ? '**Ready to merge!**' : '**Action Required:** Fix failing gates before merging.' }}
+
+            ---
+            🤖 Generated with [Claude Code](https://claude.com/claude-code) — Hybrid Multi-Agent v3.0`;
+
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: body
+            });

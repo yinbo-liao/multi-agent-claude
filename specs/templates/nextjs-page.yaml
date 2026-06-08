@@ -1,0 +1,78 @@
+# OpenSpec Next.js Page Template
+# Use this for all new Next.js App Router page specifications.
+# Replace all {{PLACEHOLDER}} values with actual values.
+
+meta:
+  id: "{{FEAT-ID}}"
+  title: "{{Page Title}}"
+  author: "openspec-engine"
+  created_at: "{{ISO-8601 timestamp}}"
+  version: "1.0.0"
+  status: "draft"
+
+functional:
+  page:
+    route: "/{{segment}}/{{subsegment}}"
+    layout: "{{root|nested|none}}"
+    rendering: "{{static|dynamic|isr}}"  # SSG | SSR | ISR
+    revalidation_seconds: 3600  # ISR only
+    metadata:
+      title: "{{SEO Title}}"
+      description: "{{SEO Description — 150 chars max}}"
+      open_graph:
+        title: "{{OG Title}}"
+        description: "{{OG Description}}"
+        image: "/og/{{page-slug}}.png"
+    data_fetching:
+      - source: "{{API endpoint or DB query}}"
+        method: "GET"
+        cache_strategy: "{{force-cache | no-store | revalidate-N}}"
+        loading_state: "{{skeleton | spinner | static-fallback}}"
+    error_boundaries:
+      - type: "not-found"
+        component: "app/{{route}}/not-found.tsx"
+      - type: "error"
+        component: "app/{{route}}/error.tsx"
+      - type: "loading"
+        component: "app/{{route}}/loading.tsx"
+    middleware:
+      - type: "{{auth-redirect | geo-location | a-b-testing}}"
+        path: "middleware.ts"
+
+non_functional:
+  performance:
+    - metric: "first_contentful_paint_ms"
+      target: 1500
+      measurement: "Lighthouse CI"
+    - metric: "largest_contentful_paint_ms"
+      target: 2500
+      measurement: "Lighthouse CI"
+    - metric: "cumulative_layout_shift"
+      target: 0.1
+      measurement: "Lighthouse CI"
+    - metric: "time_to_interactive_ms"
+      target: 3000
+      measurement: "Lighthouse CI"
+  seo:
+    - requirement: "Structured data (JSON-LD) present"
+      verification: "Google Rich Results Test"
+    - requirement: "All images have alt text"
+      verification: "axe-core scan"
+  maintainability:
+    - requirement: "Page component <= 300 lines"
+    - requirement: "Server/client boundary clearly documented"
+
+error_scenarios:
+  - scenario: "API unavailable during SSR"
+    handling: "Render stale ISR cache or fallback page"
+    test: "Stop API server, verify page renders cached version"
+  - scenario: "User loses network mid-navigation"
+    handling: "Show offline indicator, queue actions for retry"
+    test: "Playwright with network throttling to offline"
+
+dependencies:
+  frontend_packages:
+    - "next>=14.0"
+    - "react>=18.0"
+    - "typescript>=5.0"
+  related_specs: []

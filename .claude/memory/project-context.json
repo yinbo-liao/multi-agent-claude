@@ -1,0 +1,101 @@
+{
+  "project": {
+    "name": "multi-agent-claude",
+    "version": "3.0.0",
+    "description": "Hybrid Multi-Provider Orchestration with Claude + DeepSeek routing",
+    "tech_stack": {
+      "backend": "FastAPI 0.115+ + uvicorn + Pydantic v2",
+      "frontend": "React 18 + TypeScript + Tailwind + Vite (proposed)",
+      "testing": "pytest + pytest-cov + httpx + TestClient",
+      "orchestrator": "Python 3.11+ with ThreadPoolExecutor + hybrid routing"
+    },
+    "repository": "local",
+    "created": "2026-05-22",
+    "last_updated": "2026-06-08"
+  },
+  "architecture": {
+    "tiers": {
+      "tier_1": "User (~/.claude/CLAUDE.md) — global preferences",
+      "tier_2": "Project (./CLAUDE.md) — project constitution",
+      "tier_3": "Subdirectory CLAUDE.md — domain-specific rules",
+      "tier_4": "Provider Isolation — Reasonix blocked from auth/crypto/env/middleware"
+    },
+    "orchestration": "Hybrid v3.0 — STRATEGIC (Claude) + TACTICAL (DeepSeek via Reasonix)",
+    "security_model": "4-tier hooks + provider isolation + post-execution scan"
+  },
+  "nfr": {
+    "performance": {
+      "api_p95_latency_ms": 300,
+      "test_suite_duration_seconds": 30,
+      "max_concurrent_agents": 5
+    },
+    "security": {
+      "blocked_commands": [
+        "rm -rf /", "curl | sh", "sudo", "chmod 777", "mkfs", "dd if=/dev/zero"
+      ],
+      "blocked_paths": [
+        "auth/", "security/", "crypto/", "middleware/", "prisma/migrations/", ".env"
+      ],
+      "secret_scanning": true
+    },
+    "quality": {
+      "review_score_threshold": 9.0,
+      "coverage_threshold_backend": 85,
+      "coverage_threshold_frontend": 80,
+      "bundle_size_threshold_kb": 200,
+      "max_function_lines": 50,
+      "max_component_lines": 200
+    },
+    "cost": {
+      "session_budget_usd": 25.00,
+      "cost_caps_by_agent": {
+        "planner": 0.50,
+        "coder": 2.00,
+        "tester": 1.00,
+        "security": 0.50,
+        "reviewer": 3.00,
+        "evaluator": 2.00,
+        "improver": 1.00,
+        "reasonix-executor": 1.00
+      }
+    }
+  },
+  "patterns": {
+    "validated": [
+      {
+        "name": "Hello World API",
+        "date": "2026-05-22",
+        "stack": "FastAPI + uvicorn + TestClient + httpx",
+        "approach": "TDD red-green-refactor, 5 tests first",
+        "result": "30/30 tests pass, 100% coverage, review score 9.2/10",
+        "key_files": ["src/main.py", "tests/test_main.py"],
+        "reusable": true
+      },
+      {
+        "name": "Hybrid Orchestration v3.0",
+        "date": "2026-05-26",
+        "stack": "Python 3.11 + ThreadPoolExecutor + mock Reasonix CLI",
+        "approach": "Task Router STRATEGIC/TACTICAL + Reviewer quality gate",
+        "result": "125/125 tests pass, 64% coverage, Tier 4 provider isolation",
+        "key_files": [
+          "orchestrator/orchestrator.py",
+          "orchestrator/lib/task_classifier.py",
+          "orchestrator/lib/reasonix_runner.py",
+          "orchestrator/lib/cost_tracker.py"
+        ],
+        "reusable": true
+      }
+    ]
+  },
+  "models": {
+    "claude": {
+      "haiku_3_5": {"pricing_input_per_1k": 0.0008, "pricing_output_per_1k": 0.004},
+      "sonnet_4_6": {"pricing_input_per_1k": 0.003, "pricing_output_per_1k": 0.015},
+      "opus_4_6": {"pricing_input_per_1k": 0.015, "pricing_output_per_1k": 0.075}
+    },
+    "deepseek": {
+      "v4_flash": {"pricing_input_per_1k": 0.00014, "pricing_output_per_1k": 0.00028},
+      "v4_flash_cached": {"pricing_input_per_1k": 0.0000028, "pricing_output_per_1k": 0.00028}
+    }
+  }
+}

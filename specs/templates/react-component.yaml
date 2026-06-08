@@ -1,0 +1,83 @@
+# OpenSpec React Component Template
+# Use this for all new React component specifications.
+# Replace all {{PLACEHOLDER}} values with actual values.
+
+meta:
+  id: "{{FEAT-ID}}"
+  title: "{{Component Name}}"
+  author: "openspec-engine"
+  created_at: "{{ISO-8601 timestamp}}"
+  version: "1.0.0"
+  status: "draft"
+
+functional:
+  frontend_components:
+    - id: "UI-{{NNN}}"
+      name: "{{ComponentName}}"
+      type: "{{client|server|shared}}"  # client = 'use client', server = RSC
+      props:
+        - name: "{{propName}}"
+          type: "{{string | number | boolean | object | function}}"
+          required: true
+          description: "{{What this prop does}}"
+      state:
+        - name: "{{stateName}}"
+          type: "{{TypeScript type}}"
+          description: "{{What this state tracks}}"
+      events:
+        - name: "{{onEventName}}"
+          type: "{{callback signature}}"
+          description: "{{When this event fires}}"
+      accessibility:
+        - "ARIA role: {{role}}"
+        - "Keyboard interaction: {{Tab, Enter, Escape, etc.}}"
+        - "Screen reader: {{announcement text}}"
+      slots:
+        - name: "{{slotName}}"
+          description: "{{What content goes here}}"
+      styling:
+        approach: "Tailwind CSS"
+        responsive: "{{mobile-first | desktop-first}}"
+        dark_mode: true
+      testing:
+        unit_coverage_target: 80
+        integration_tests:
+          - "{{Renders with required props}}"
+          - "{{Handles user interaction X}}"
+          - "{{Accessibility audit passes}}"
+
+non_functional:
+  performance:
+    - metric: "bundle_size_impact_kb"
+      target: 15
+      measurement: "vite-bundle-analyzer"
+    - metric: "render_time_ms"
+      target: 16
+      measurement: "React DevTools profiler"
+    - metric: "re-render_count"
+      target: 2
+      measurement: "why-did-you-render"
+  accessibility:
+    - requirement: "WCAG 2.1 AA compliant"
+      verification: "axe-core automated audit"
+    - requirement: "Keyboard navigable"
+      verification: "Playwright keyboard tests"
+  maintainability:
+    - requirement: "Component <= 200 lines"
+    - requirement: "Max 4 levels of nesting"
+    - requirement: "All props have JSDoc comments"
+
+error_scenarios:
+  - scenario: "API data fetch fails"
+    handling: "Show error boundary with retry button"
+    test: "Mock fetch to reject with network error"
+  - scenario: "Invalid prop type received"
+    handling: "Render fallback UI, log warning in dev mode"
+    test: "Pass wrong prop type in test, verify fallback renders"
+
+dependencies:
+  frontend_packages:
+    - "react>=18.0"
+    - "typescript>=5.0"
+    - "tailwindcss>=3.0"
+  related_specs: []

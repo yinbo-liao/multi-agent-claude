@@ -35,14 +35,23 @@ Reasonix tasks are blocked from touching auth, crypto, env, middleware, and migr
 ## Project Structure
 ```
 .claude/
-  skills/        # 8 skill definitions (7 core + reasonix-delegation)
+  skills/        # 12 skill definitions (10 core + reasonix-delegation + security-scan)
   agents/        # 12 agent YAML configs (8 core + 3 web-dev + reasonix-executor)
   hooks/         # Event-driven automation + provider_isolation.json (Tier 4)
+  memory/        # Persistent context (project-context, gate-history, agent-performance, cost-tracking)
+  config/        # Gate and subagent YAML configurations
   settings.local.json  # Local MCP/permission overrides (not committed)
 .claude-plugin/  # Plugin manifest v3.0.0 for team distribution via /plugin install
-orchestrator/    # Python orchestrator + lib/{agent_runner,security_hooks,cost_tracker,task_classifier,reasonix_runner}.py
+orchestrator/    # Python orchestrator + lib/{agent_runner,security_hooks,cost_tracker,task_classifier,reasonix_runner,openspec_validator}.py
+specs/           # OpenSpec YAML specifications
+  templates/     # 4 reusable spec templates (api-endpoint, db-schema, react-component, nextjs-page)
+  nfr/           # Non-functional requirement reference docs
 src/             # Application source (FastAPI app entry: src/main.py)
-tests/           # Test suite (API + system + hybrid orchestration = 125 tests)
+tools/subagent/  # Sub-Agent CLI bridge (spec, code, gate, task, review, explain, config commands)
+  core/          # Config loader with model routing defaults
+  commands/      # Command implementations (populated in Phase 2+)
+  prompts/       # Agent system prompts (populated in Phase 2+)
+tests/           # Test suite (178 tests: 5 API + 53 system + 67 hybrid + 53 foundation)
 ```
 
 ## Quick Start
@@ -132,6 +141,17 @@ Hybrid mode saves ~60-67% vs pure Claude on typical workloads.
 - **Result**: 30/30 tests pass, 100% code coverage, zero security issues, review score 9.2/10
 - **Key files**: `src/main.py` (FastAPI app), `tests/test_main.py` (5 TestClient tests)
 - **Reusable**: Template for any new API endpoint task
+
+### Phase 1 Foundation (2026-06-08)
+- **Stack**: Python 3.11 + PyYAML + argparse + pytest
+- **Approach**: Build OpenSpec validator + memory infrastructure + Sub-Agent CLI scaffold on top of existing orchestrator
+- **Result**: 178/178 tests pass (125 original + 53 new), zero regressions
+- **Key additions**:
+  - `orchestrator/lib/openspec_validator.py` — validates OpenSpec YAML against schema (required sections, NFR measurability, RACI rules)
+  - `specs/templates/` — 4 reusable spec templates (api-endpoint, db-schema, react-component, nextjs-page)
+  - `.claude/memory/` — 4 persistent JSON files (project-context, gate-history, agent-performance, cost-tracking)
+  - `tools/subagent/` — Unified CLI bridge with 7 commands (spec, code, gate, task, review, explain, config)
+- **CLI usage**: `python tools/subagent/subagent.py gate all`, `python tools/subagent/subagent.py config`
 
 ## Web Application Development (Proposed — Phase 2+)
 When building full-stack web apps, add these specialized agents:

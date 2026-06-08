@@ -1,0 +1,84 @@
+# OpenSpec API Endpoint Template
+# Use this as a starting point for new API endpoint specifications.
+# Replace all {{PLACEHOLDER}} values with actual values.
+
+meta:
+  id: "{{FEAT-ID}}"
+  title: "{{Endpoint Title}}"
+  author: "openspec-engine"
+  created_at: "{{ISO-8601 timestamp}}"
+  version: "1.0.0"
+  status: "draft"  # draft | approved | implemented | deprecated
+
+functional:
+  api_endpoints:
+    - id: "API-{{NNN}}"
+      method: "{{GET|POST|PUT|PATCH|DELETE}}"
+      path: "/api/v1/{{resource}}/{{action}}"
+      tags: ["{{tag1}}", "{{tag2}}"]
+      authentication: "required"  # required | optional | none
+      authorization: "{{role-based-rule}}"
+      rate_limit:
+        requests_per_minute: 60
+        burst_size: 10
+      caching:
+        strategy: "{{cache_strategy}}"
+        ttl_seconds: 300
+      request:
+        content_type: "application/json"
+        headers:
+          - name: "Authorization"
+            type: "string"
+            required: true
+            description: "Bearer JWT token"
+        query_params: []
+        path_params: []
+        body: []
+      response:
+        success:
+          status: 200
+          body: []
+        errors:
+          - status: 401
+            code: "UNAUTHORIZED"
+            description: "Missing or invalid authentication"
+          - status: 403
+            code: "FORBIDDEN"
+            description: "Insufficient permissions"
+          - status: 422
+            code: "VALIDATION_ERROR"
+            description: "Request validation failed"
+          - status: 429
+            code: "RATE_LIMIT_EXCEEDED"
+            description: "Too many requests"
+          - status: 500
+            code: "INTERNAL_ERROR"
+            description: "Unexpected server error"
+
+non_functional:
+  performance:
+    - metric: "api_p95_response_ms"
+      target: 300
+      measurement: "locust load test"
+  security:
+    - requirement: "All inputs validated with Pydantic v2"
+      verification: "mypy --strict + pytest"
+    - requirement: "JWT validation on every request"
+      verification: "integration test"
+  maintainability:
+    - requirement: "Backend test coverage >= 85%"
+    - requirement: "All public functions have docstrings"
+
+error_scenarios:
+  - scenario: "Database connection failure"
+    handling: "Return 503 Service Unavailable, log error with trace ID"
+    test: "Mock database pool to raise connection error"
+  - scenario: "Request timeout"
+    handling: "Return 504 Gateway Timeout with retry-after header"
+    test: "Use pytest-timeout with very short deadline"
+
+dependencies:
+  backend_packages:
+    - "fastapi>=0.115.0"
+    - "pydantic>=2.0"
+  related_specs: []

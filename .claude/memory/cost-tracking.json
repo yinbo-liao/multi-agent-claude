@@ -1,0 +1,21 @@
+{
+  "description": "Model usage and cost tracking across providers.",
+  "version": "1.0.0",
+  "session_totals": {
+    "total_cost_usd": 0.0,
+    "anthropic_cost_usd": 0.0,
+    "deepseek_cost_usd": 0.0,
+    "total_calls": 0,
+    "total_tokens": 0
+  },
+  "by_model": {},
+  "by_task": {},
+  "cost_per_feature_avg_usd": 0.0,
+  "projected_monthly_cost_usd": 0.0,
+  "budget": {
+    "session_limit_usd": 25.00,
+    "remaining_usd": 25.00,
+    "percent_used": 0.0
+  },
+  "last_updated": "2026-06-08T00:00:00Z"
+}

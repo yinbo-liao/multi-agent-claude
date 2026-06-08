@@ -1,0 +1,61 @@
+# OpenSpec Database Schema Template
+# Use this for all database migration and schema change specifications.
+# Replace all {{PLACEHOLDER}} values with actual values.
+
+meta:
+  id: "{{FEAT-ID}}"
+  title: "{{Migration Title}}"
+  author: "openspec-engine"
+  created_at: "{{ISO-8601 timestamp}}"
+  version: "1.0.0"
+  status: "draft"
+
+functional:
+  database_changes:
+    - type: "migration"  # migration | seed | rollback
+      table: "{{table_name}}"
+      operations:
+        - type: "{{add_column|modify_column|drop_column|add_index|add_constraint}}"
+          column:
+            name: "{{column_name}}"
+            type: "{{VARCHAR(255)|INTEGER|BIGINT|BOOLEAN|TIMESTAMP|UUID|JSONB}}"
+            nullable: true  # true | false
+            default: null
+            description: "{{Purpose of this column}}"
+          index:
+            type: "btree"  # btree | hash | gin | gist
+            unique: false
+            where: null  # Optional partial index condition
+            reason: "{{Why this index is needed — link to query pattern}}"
+      reversibility:
+        downgrade: "{{DROP COLUMN / ALTER COLUMN / etc.}}"
+        data_loss_risk: "{{none | low | medium | high}}"
+        notes: "{{Any special considerations for rollback}}"
+
+non_functional:
+  performance:
+    - metric: "query_time_ms"
+      target: 50
+      measurement: "EXPLAIN ANALYZE on production-scale data"
+    - metric: "migration_duration_seconds"
+      target: 30
+      measurement: "alembic upgrade head timing"
+  maintainability:
+    - requirement: "All foreign keys indexed"
+    - requirement: "All columns have NOT NULL where appropriate"
+    - requirement: "Composite indexes documented with query patterns"
+
+error_scenarios:
+  - scenario: "Migration conflicts with concurrent deploy"
+    handling: "Use advisory lock in migration pre-hook"
+    test: "Simulate two concurrent alembic upgrade processes"
+  - scenario: "Column type change causes cast failure"
+    handling: "Use USING clause with explicit cast, verify in staging first"
+    test: "Run migration on copy of production data"
+
+dependencies:
+  backend_packages:
+    - "sqlalchemy>=2.0"
+    - "alembic>=1.12"
+    - "asyncpg>=0.29"
+  related_specs: []

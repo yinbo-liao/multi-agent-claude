@@ -1,0 +1,103 @@
+{
+  "agents": {
+    "governor": {
+      "tasks_completed": 0,
+      "avg_time_minutes": 0.0,
+      "cost_per_task_usd": 0.0,
+      "gate_pass_rate": 1.0,
+      "common_failures": [],
+      "model": "claude-opus-4-6"
+    },
+    "planner": {
+      "tasks_completed": 0,
+      "avg_time_minutes": 0.0,
+      "cost_per_task_usd": 0.0,
+      "gate_pass_rate": 1.0,
+      "common_failures": [],
+      "model": "claude-haiku-3-5"
+    },
+    "coder": {
+      "tasks_completed": 0,
+      "avg_time_minutes": 0.0,
+      "cost_per_task_usd": 0.0,
+      "gate_pass_rate": 1.0,
+      "common_failures": [],
+      "model": "claude-sonnet-4-6",
+      "hybrid": true,
+      "tasks_failed": 21,
+      "total_cost_usd": 1.6300000000000003,
+      "total_duration_s": 0.0,
+      "total_gates_passed": 0,
+      "total_gates_failed": 0,
+      "avg_cost_per_task_usd": 1.63,
+      "avg_duration_s": 0.0
+    },
+    "tester": {
+      "tasks_completed": 0,
+      "avg_time_minutes": 0.0,
+      "cost_per_task_usd": 0.0,
+      "gate_pass_rate": 1.0,
+      "common_failures": [],
+      "model": "claude-sonnet-4-6",
+      "hybrid": true,
+      "tasks_failed": 9,
+      "total_cost_usd": 0.72,
+      "total_duration_s": 0.0,
+      "total_gates_passed": 0,
+      "total_gates_failed": 0,
+      "avg_cost_per_task_usd": 0.72,
+      "avg_duration_s": 0.0
+    },
+    "security": {
+      "tasks_completed": 0,
+      "avg_time_minutes": 0.0,
+      "cost_per_task_usd": 0.0,
+      "gate_pass_rate": 1.0,
+      "common_failures": [],
+      "model": "claude-sonnet-4-6"
+    },
+    "reviewer": {
+      "tasks_completed": 0,
+      "avg_time_minutes": 0.0,
+      "cost_per_task_usd": 0.0,
+      "gate_pass_rate": 1.0,
+      "common_failures": [],
+      "model": "claude-opus-4-6"
+    },
+    "evaluator": {
+      "tasks_completed": 0,
+      "avg_time_minutes": 0.0,
+      "cost_per_task_usd": 0.0,
+      "gate_pass_rate": 1.0,
+      "common_failures": [],
+      "model": "claude-opus-4-6"
+    },
+    "improver": {
+      "tasks_completed": 0,
+      "avg_time_minutes": 0.0,
+      "cost_per_task_usd": 0.0,
+      "gate_pass_rate": 1.0,
+      "common_failures": [],
+      "model": "claude-sonnet-4-6"
+    },
+    "reasonix-executor": {
+      "tasks_completed": 0,
+      "avg_time_minutes": 0.0,
+      "cost_per_task_usd": 0.0,
+      "gate_pass_rate": 1.0,
+      "common_failures": [],
+      "model": "deepseek-v4-flash",
+      "cache_hit_rate": 0.0,
+      "tasks_failed": 4,
+      "total_cost_usd": 0.0,
+      "total_duration_s": 0.0,
+      "total_gates_passed": 0,
+      "total_gates_failed": 0,
+      "avg_cost_per_task_usd": 0.0,
+      "avg_duration_s": 0.0
+    }
+  },
+  "last_updated": "2026-06-08T21:56:29.627658",
+  "description": "Per-agent performance metrics for continuous improvement tracking.",
+  "version": "1.0.0"
+}
